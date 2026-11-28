@@ -1945,7 +1945,7 @@ def admin_override_status(
 ):
     """Admin manual intervention: overrides request status with audit log."""
     allowed = {
-        "PENDING", "PENDING_QUOTE", "QUOTED", "WAITING_PAYMENT", "CONFIRMED",
+        "PENDING", "PENDING_QUOTE", "QUOTED", "WAITING_PAYMENT", "PAID", "CONFIRMED",
         "RUNNING", "NEEDS_DATA", "READY_FOR_REVIEW", "DELIVERED", "FAILED", "REJECTED"
     }
     new_status = payload.new_status.strip().upper()
@@ -1960,7 +1960,7 @@ def admin_override_status(
         req = dict(row)
         old_status = req.get("status")
 
-        if new_status in ("RUNNING", "CONFIRMED"):
+        if new_status in ("RUNNING", "CONFIRMED", "PAID"):
             cat = "RUNNING"
         elif new_status in ("DELIVERED", "REJECTED"):
             cat = "COMPLETED"
@@ -1969,13 +1969,20 @@ def admin_override_status(
         else:
             cat = "ACTIONABLE"
 
+        extra_set = ""
+        params = [new_status, cat, f"Admin can thiệp: {payload.reason}"]
+        if new_status == "PAID":
+            extra_set = ", payment_status = 'PAID', payment_confirmed_at = COALESCE(payment_confirmed_at, ?)"
+            params.append(now_ts)
+        params.extend([now_ts, request_id])
+
         c.execute(
-            """
+            f"""
             UPDATE custom_research_requests
-            SET status = ?, action_category = ?, waiting_reason_vi = ?, updated_at = ?
+            SET status = ?, action_category = ?, waiting_reason_vi = ?{extra_set}, updated_at = ?
             WHERE id = ?
             """,
-            (new_status, cat, f"Admin can thiệp: {payload.reason}", now_ts, request_id),
+            tuple(params),
         )
 
         _log_audit_action(

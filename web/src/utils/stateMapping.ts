@@ -40,6 +40,8 @@ export function mapBackendState(state: string, lang: 'vi' | 'en' = 'vi'): Backen
         return { label: 'Needs Data', badge: 'bg-amber-950 text-amber-300 border border-amber-700/50' };
       case 'needs_clarification':
         return { label: 'Needs Clarification', badge: 'bg-amber-950 text-amber-300 border border-amber-700/50' };
+      case 'paid':
+        return { label: 'Paid', badge: 'bg-emerald-950 text-emerald-300 border border-emerald-700/50' };
       case 'confirmed':
         return { label: 'Confirmed', badge: 'bg-blue-950 text-blue-300 border border-blue-700/50' };
       case 'delivered':
@@ -69,6 +71,8 @@ export function mapBackendState(state: string, lang: 'vi' | 'en' = 'vi'): Backen
       return { label: 'Cần bổ sung dữ liệu', badge: 'bg-amber-950 text-amber-300 border border-amber-700/50' };
     case 'needs_clarification':
       return { label: 'Cần làm rõ', badge: 'bg-amber-950 text-amber-300 border border-amber-700/50' };
+    case 'paid':
+      return { label: 'Đã thanh toán', badge: 'bg-emerald-950 text-emerald-300 border border-emerald-700/50' };
     case 'confirmed':
       return { label: 'Đã xác nhận', badge: 'bg-blue-950 text-blue-300 border border-blue-700/50' };
     case 'delivered':

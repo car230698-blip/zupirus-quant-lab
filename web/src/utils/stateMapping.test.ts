@@ -16,6 +16,8 @@ test('translateOrderStatus maps known statuses and falls back safely', () => {
   assert.equal(translateOrderStatus('queued'), 'Đang chờ');
   assert.equal(translateOrderStatus('READY_FOR_REVIEW'), 'Chờ duyệt kết quả');
   assert.equal(translateOrderStatus('NEEDS_DATA'), 'Cần bổ sung dữ liệu');
+  assert.equal(translateOrderStatus('PAID'), 'Đã thanh toán');
+  assert.equal(translateOrderStatus('paid'), 'Đã thanh toán');
   assert.equal(translateOrderStatus('DELIVERED'), 'Đã bàn giao');
   assert.equal(translateOrderStatus('CONFIRMED'), 'Đã xác nhận');
   assert.ok(Array.isArray(orderStates) && orderStates.length > 0);

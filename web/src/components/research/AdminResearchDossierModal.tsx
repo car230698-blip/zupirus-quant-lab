@@ -665,6 +665,7 @@ export const AdminResearchDossierModal: React.FC<AdminResearchDossierModalProps>
                       >
                         <option value="READY_FOR_REVIEW">Chờ duyệt kết quả</option>
                         <option value="NEEDS_DATA">Cần bổ sung dữ liệu</option>
+                        <option value="PAID">Đã thanh toán</option>
                         <option value="CONFIRMED">Đã xác nhận (Chờ chạy)</option>
                         <option value="DELIVERED">Đã bàn giao</option>
                         <option value="FAILED">Thất bại / Lỗi thực thi</option>
