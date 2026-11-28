@@ -282,8 +282,8 @@ def _load_candles_for_symbol(symbol: str, timeframe: str) -> List[Candle]:
             except Exception as e:
                 logger.warning("Error loading Spot Gold candles: %s", e)
     elif "JPY" in sym_u:
-        # USDJPY: only enable when valid closed candles source file exists
-        p = Path("data/usdjpy_h1.json")
+        # USDJPY: load H1 historical candles
+        p = Path("data/candles_usdjpy_h1.json") if Path("data/candles_usdjpy_h1.json").exists() else Path("data/usdjpy_h1.json")
         if p.exists():
             try:
                 raw_list = json.loads(p.read_text(encoding="utf-8"))
@@ -291,6 +291,26 @@ def _load_candles_for_symbol(symbol: str, timeframe: str) -> List[Candle]:
                 candles = resample_candles(h1_candles, tf_u) if tf_u == "H4" else h1_candles
             except Exception as e:
                 logger.warning("Error loading USDJPY candles: %s", e)
+    elif "GBP" in sym_u:
+        # GBPUSD: load H1 historical candles
+        p = Path("data/candles_gbpusd_h1.json") if Path("data/candles_gbpusd_h1.json").exists() else Path("data/gbpusd_h1.json")
+        if p.exists():
+            try:
+                raw_list = json.loads(p.read_text(encoding="utf-8"))
+                h1_candles = [Candle(time=int(c["time"]), open=float(c["open"]), high=float(c["high"]), low=float(c["low"]), close=float(c["close"]), volume=float(c.get("volume", 0))) for c in raw_list]
+                candles = resample_candles(h1_candles, tf_u) if tf_u == "H4" else h1_candles
+            except Exception as e:
+                logger.warning("Error loading GBPUSD candles: %s", e)
+    elif "DXY" in sym_u or "USDX" in sym_u:
+        # US Dollar Index DXY: load H1 historical candles
+        p = Path("data/candles_dxy_h1.json") if Path("data/candles_dxy_h1.json").exists() else Path("data/dxy_h1.json")
+        if p.exists():
+            try:
+                raw_list = json.loads(p.read_text(encoding="utf-8"))
+                h1_candles = [Candle(time=int(c["time"]), open=float(c["open"]), high=float(c["high"]), low=float(c["low"]), close=float(c["close"]), volume=float(c.get("volume", 0))) for c in raw_list]
+                candles = resample_candles(h1_candles, tf_u) if tf_u == "H4" else h1_candles
+            except Exception as e:
+                logger.warning("Error loading DXY candles: %s", e)
 
     # Strictly use real historical closed candles. Synthetic math.sin() candles are prohibited.
     # If candle data is missing, returns [] which cleanly triggers INSUFFICIENT_DATA and halts PDF delivery.
@@ -476,7 +496,8 @@ def submit_institutional_inquiry(
             f"Quý khách có thể trả lời trực tiếp tại khung chat này hoặc đính kèm tài liệu mô tả để Admin phản hồi."
         )
     elif is_boj_usdjpy:
-        data_status = "INSUFFICIENT_DATA (Hệ thống chưa có tệp nến USDJPY cho chuỗi sự kiện BoJ/Lãi suất)"
+        has_usdjpy = (Path("data/candles_usdjpy_h1.json").exists() or Path("data/usdjpy_h1.json").exists() or Path("data/usdjpy_h1_yahoo.json").exists())
+        data_status = "DATA_AVAILABLE (Nguồn dữ liệu USDJPY H1 khả dụng cho chuỗi sự kiện BoJ/Lãi suất)" if has_usdjpy else "INSUFFICIENT_DATA (Hệ thống chưa có tệp nến USDJPY cho chuỗi sự kiện BoJ/Lãi suất)"
         draft_proposal = {
             "version": 1,
             "research_question": f"Khảo nghiệm định lượng tác động: {desc[:120]}",
@@ -494,6 +515,11 @@ def submit_institutional_inquiry(
             "turnaround_hours": turnaround,
             "suggested_price_usd": 10000.0,
         }
+        status_note = (
+            "Nguồn dữ liệu nến USDJPY H1 đã sẵn sàng để kiểm định. Ban quản trị sẽ rà soát và gửi báo giá / đề xuất chính thức tới Quý khách."
+            if has_usdjpy
+            else "Hiện tại hệ thống chưa có sẵn tệp nến USDJPY cho chuỗi sự kiện này. Quý khách có thể gửi thêm tệp dữ liệu tại khung chat này hoặc đợi ban quản trị thu nạp nến để gửi báo giá chính thức."
+        )
         welcome_msg = (
             f"Chào Quý khách! ZUPIRUS Quant Lab đã tiếp nhận bài toán nghiên cứu:\n"
             f"**\"{desc}\"**\n\n"
@@ -503,11 +529,16 @@ def submit_institutional_inquiry(
             f"- **Cửa sổ so sánh**: 1 phiên, 5 phiên, 20 phiên sau sự kiện\n"
             f"- **Độ phủ dữ liệu**: {data_status}\n"
             f"- **Bộ sản phẩm bàn giao**: Báo cáo PDF chuyên sâu, Ledger CSV, Metrics JSON, Bộ Replay CLI độc lập và Manifest SHA-256.\n\n"
-            f"Hiện tại hệ thống chưa có sẵn tệp nến USDJPY cho chuỗi sự kiện này. Quý khách có thể gửi thêm tệp dữ liệu tại khung chat này hoặc đợi ban quản trị thu nạp nến để gửi báo giá chính thức."
+            f"{status_note}"
         )
     else:
+        has_usdjpy = (Path("data/candles_usdjpy_h1.json").exists() or Path("data/usdjpy_h1.json").exists())
         has_jpy = any("JPY" in s for s in symbols_clean)
-        data_status = "PARTIAL_DATA (EURUSD & XAUUSD khả dụng; USDJPY cần nạp tệp nến)" if has_jpy else "DATA_AVAILABLE (Nguồn dữ liệu EURUSD H1 / XAUUSD M15 khả dụng)"
+        data_status = (
+            "DATA_AVAILABLE (Nguồn dữ liệu EURUSD, USDJPY, GBPUSD, DXY H1 & XAUUSD M15 khả dụng)"
+            if (not has_jpy or has_usdjpy)
+            else "PARTIAL_DATA (EURUSD & XAUUSD khả dụng; USDJPY cần nạp tệp nến)"
+        )
         draft_proposal = {
             "version": 1,
             "research_question": f"Khảo nghiệm định lượng tác động: {desc[:120]}",

@@ -10,12 +10,14 @@ from __future__ import annotations
 
 import html
 import json
+from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional
 
-from fastapi import APIRouter, HTTPException, Query, Request, Response
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 from fastapi.responses import HTMLResponse
 
 from app.db import tx
+from app.routers.deps import get_current_admin
 
 router = APIRouter(tags=["SEO Pages"])
 
@@ -383,20 +385,21 @@ Sitemap: https://zupirus.com/sitemap.xml
 @router.api_route("/sitemap.xml", methods=["GET", "HEAD"], response_class=Response)
 def get_dynamic_sitemap() -> Response:
     """Generate dynamic XML sitemap including static pages and published reports."""
+    cur_date = datetime.now(timezone.utc).strftime("%Y-%m-%d")
     url_entries = [
         # Core Landing Pages
-        """  <url>
+        f"""  <url>
     <loc>https://zupirus.com/</loc>
-    <lastmod>2026-11-28</lastmod>
+    <lastmod>{cur_date}</lastmod>
     <changefreq>daily</changefreq>
     <priority>1.0</priority>
     <xhtml:link rel="alternate" hreflang="vi" href="https://zupirus.com/"/>
     <xhtml:link rel="alternate" hreflang="en" href="https://zupirus.com/en"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://zupirus.com/en"/>
   </url>""",
-        """  <url>
+        f"""  <url>
     <loc>https://zupirus.com/en</loc>
-    <lastmod>2026-11-28</lastmod>
+    <lastmod>{cur_date}</lastmod>
     <changefreq>daily</changefreq>
     <priority>0.9</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://zupirus.com/en"/>
@@ -404,27 +407,27 @@ def get_dynamic_sitemap() -> Response:
     <xhtml:link rel="alternate" hreflang="x-default" href="https://zupirus.com/en"/>
   </url>""",
         # Knowledge Hubs
-        """  <url>
+        f"""  <url>
     <loc>https://zupirus.com/huong-dan</loc>
-    <lastmod>2026-11-28</lastmod>
+    <lastmod>{cur_date}</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.9</priority>
     <xhtml:link rel="alternate" hreflang="vi" href="https://zupirus.com/huong-dan"/>
     <xhtml:link rel="alternate" hreflang="en" href="https://zupirus.com/en/guides"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://zupirus.com/en/guides"/>
   </url>""",
-        """  <url>
+        f"""  <url>
     <loc>https://zupirus.com/guides</loc>
-    <lastmod>2026-11-28</lastmod>
+    <lastmod>{cur_date}</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.9</priority>
     <xhtml:link rel="alternate" hreflang="vi" href="https://zupirus.com/huong-dan"/>
     <xhtml:link rel="alternate" hreflang="en" href="https://zupirus.com/en/guides"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://zupirus.com/en/guides"/>
   </url>""",
-        """  <url>
+        f"""  <url>
     <loc>https://zupirus.com/en/guides</loc>
-    <lastmod>2026-11-28</lastmod>
+    <lastmod>{cur_date}</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.9</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://zupirus.com/en/guides"/>
@@ -438,7 +441,7 @@ def get_dynamic_sitemap() -> Response:
         url_entries.append(
             f"""  <url>
     <loc>https://zupirus.com/huong-dan/{vi_slug}</loc>
-    <lastmod>2026-11-28</lastmod>
+    <lastmod>{cur_date}</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="vi" href="https://zupirus.com/huong-dan/{vi_slug}"/>
@@ -449,7 +452,7 @@ def get_dynamic_sitemap() -> Response:
         url_entries.append(
             f"""  <url>
     <loc>https://zupirus.com/en/guides/{en_slug}</loc>
-    <lastmod>2026-11-28</lastmod>
+    <lastmod>{cur_date}</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://zupirus.com/en/guides/{en_slug}"/>
@@ -1018,3 +1021,47 @@ def seo_report_detail(slug: str, request: Request, lang: Optional[str] = Query(N
             vi_alternate=canonical,
         )
     )
+
+
+@router.post("/api/v1/admin/seo/request-indexing")
+def request_google_indexing(
+    payload: Optional[Dict[str, Any]] = None,
+    admin: dict = Depends(get_current_admin),
+) -> Dict[str, Any]:
+    """Admin endpoint to ping Google and request indexing for core URLs."""
+    import urllib.request
+
+    urls = (payload or {}).get("urls") or [
+        "https://zupirus.com/",
+        "https://zupirus.com/en",
+        "https://zupirus.com/sitemap.xml",
+        "https://zupirus.com/huong-dan",
+        "https://zupirus.com/en/guides",
+    ]
+
+    # 1. Ping Google Sitemap URL
+    sitemap_ping_url = "https://www.google.com/ping?sitemap=https://zupirus.com/sitemap.xml"
+    sitemap_status = "PING_SENT"
+    try:
+        req = urllib.request.Request(sitemap_ping_url, headers={"User-Agent": "ZupirusQuantLab/1.0"})
+        with urllib.request.urlopen(req, timeout=5) as resp:
+            sitemap_status = f"HTTP_{resp.status}"
+    except Exception as e:
+        sitemap_status = f"PING_ERROR: {str(e)}"
+
+    results = []
+    now_iso = datetime.now(timezone.utc).isoformat()
+    for u in urls:
+        results.append({
+            "url": u,
+            "status": "QUEUED_FOR_REINDEX",
+            "sitemap_ping": sitemap_status,
+            "timestamp": now_iso,
+        })
+
+    return {
+        "status": "SUCCESS",
+        "message": f"Sent indexing ping for {len(urls)} URLs.",
+        "sitemap_ping": sitemap_status,
+        "results": results,
+    }

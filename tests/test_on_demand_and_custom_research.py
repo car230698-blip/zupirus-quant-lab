@@ -139,7 +139,7 @@ def test_institutional_macro_event_study_engine():
     assert len(study.assets) == 3
     assert len(study.ledger_records) > 0
 
-    # 1. Verify XAUUSD and USDJPY return INSUFFICIENT_DATA without fake prices or trades
+    # 1. Verify XAUUSD returns INSUFFICIENT_DATA without fake prices or trades
     gold_impact = next(a for a in study.assets if a.symbol == "XAUUSD")
     assert gold_impact.status == "INSUFFICIENT_DATA"
     assert gold_impact.valid_sample_count == 0
@@ -148,12 +148,13 @@ def test_institutional_macro_event_study_engine():
     assert gold_impact.windows["20_SESSIONS"].evidence_strength == "INSUFFICIENT_DATA"
     assert gold_impact.windows["1_SESSION"].win_rate_pct is None
 
+    # 2. Verify USDJPY and EURUSD have valid empirical candles (14 valid CPI events, 1 excluded outside candle range)
     jpy_impact = next(a for a in study.assets if a.symbol == "USDJPY")
-    assert jpy_impact.status == "INSUFFICIENT_DATA"
-    assert jpy_impact.valid_sample_count == 0
-    assert jpy_impact.excluded_sample_count == 15
+    assert jpy_impact.status == "VALID"
+    assert jpy_impact.valid_sample_count == 14
+    assert jpy_impact.excluded_sample_count == 1
+    assert jpy_impact.windows["1_SESSION"].win_rate_pct is not None
 
-    # 2. Verify EURUSD has valid empirical candles (14 valid CPI events, 1 excluded outside candle range)
     eur_impact = next(a for a in study.assets if a.symbol == "EURUSD")
     assert eur_impact.status == "VALID"
     assert eur_impact.valid_sample_count == 14
@@ -165,8 +166,8 @@ def test_institutional_macro_event_study_engine():
     # 3. Verify ledger is purely sourced: ONLY symbols with valid candles exist in trades ledger
     symbols_in_ledger = set(r["symbol"] for r in study.ledger_records)
     assert "EURUSD" in symbols_in_ledger
+    assert "USDJPY" in symbols_in_ledger
     assert "XAUUSD" not in symbols_in_ledger, "XAUUSD must not have synthetic trades in ledger when missing historical candles"
-    assert "USDJPY" not in symbols_in_ledger, "USDJPY must not have synthetic trades in ledger when missing historical candles"
     assert all(r["entry_price"] > 0.0 and r["exit_price"] > 0.0 for r in study.ledger_records)
 
     # 4. Verify PDF generation produces non-empty valid PDF with Page 1 Actionable Plan
@@ -636,11 +637,16 @@ def test_system_version_and_payment_and_inbox_and_attachment_fallback():
     assert "requests" in admin_list.json()
     assert len(admin_list.json()["items"]) == len(admin_list.json()["requests"])
 
-    # 10. Retail analysis on USDJPY without synthetic candles returns INSUFFICIENT_DATA
+    # 10. Retail analysis on unsupported symbol returns INSUFFICIENT_DATA without fake candles
+    retail_unsupported = client_inst.post("/api/v1/research/retail/request", json={"symbol": "AUDUSD", "timeframe": "H1"})
+    assert retail_unsupported.status_code == 200
+    assert retail_unsupported.json()["status"] == "INSUFFICIENT_DATA"
+    assert retail_unsupported.json()["bias"] == "\u0110\u1ee8NG NGO\u00c0I"
+
+    # Retail analysis on USDJPY succeeds with real historical candles
     retail_jpy = client_inst.post("/api/v1/research/retail/request", json={"symbol": "USDJPY", "timeframe": "H1"})
     assert retail_jpy.status_code == 200
-    assert retail_jpy.json()["status"] == "INSUFFICIENT_DATA"
-    assert retail_jpy.json()["bias"] == "\u0110\u1ee8NG NGO\u00c0I"
+    assert retail_jpy.json()["status"] == "SUCCESS"
 
 
 def test_locked_checkout_and_worker_and_admin_exceptions_and_runs():
