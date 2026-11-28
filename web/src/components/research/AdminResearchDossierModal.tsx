@@ -2,6 +2,7 @@ import React, { useEffect, useState, useCallback } from 'react';
 import { api } from '../../api/client';
 import { StatusBadge } from '../ui/Primitives';
 import { OrderChatModal } from './OrderChatModal';
+import { translateOrderStatus } from '../../utils/stateMapping';
 import {
   X,
   FileText,
@@ -167,7 +168,7 @@ export const AdminResearchDossierModal: React.FC<AdminResearchDossierModalProps>
         new_status: overrideStatus,
         reason: overrideReason.trim(),
       });
-      setActionMsg(`Đã can thiệp chuyển trạng thái sang ${overrideStatus}.`);
+      setActionMsg(`Đã can thiệp chuyển trạng thái sang "${translateOrderStatus(overrideStatus)}".`);
       setOverrideReason('');
       await loadDetail();
       onUpdated();
@@ -251,7 +252,7 @@ export const AdminResearchDossierModal: React.FC<AdminResearchDossierModalProps>
                     : 'warning'
                 }
               >
-                {order?.status}
+                {translateOrderStatus(order?.status)}
               </StatusBadge>
               {order?.retry_count > 0 && (
                 <span className="text-[10px] px-1.5 py-0.2 rounded bg-amber-950/60 text-amber-300 border border-amber-800/40">
@@ -544,7 +545,7 @@ export const AdminResearchDossierModal: React.FC<AdminResearchDossierModalProps>
                           <span className="font-mono font-bold text-white">Lượt #{r.run_number}</span>
                           <span className="font-mono text-[11px] text-slate-400">({r.id})</span>
                           <StatusBadge tone={r.status === 'COMPLETED' ? 'success' : r.status === 'RUNNING' ? 'info' : 'danger'}>
-                            {r.status}
+                            {translateOrderStatus(r.status)}
                           </StatusBadge>
                           {r.is_approved === 1 && (
                             <span className="px-2 py-0.2 rounded bg-emerald-950 text-emerald-300 border border-emerald-800 font-semibold text-[10px]">
@@ -662,12 +663,12 @@ export const AdminResearchDossierModal: React.FC<AdminResearchDossierModalProps>
                         onChange={(e) => setOverrideStatus(e.target.value)}
                         className="quant-input text-xs w-full"
                       >
-                        <option value="READY_FOR_REVIEW">READY_FOR_REVIEW</option>
-                        <option value="NEEDS_DATA">NEEDS_DATA</option>
-                        <option value="CONFIRMED">CONFIRMED</option>
-                        <option value="DELIVERED">DELIVERED</option>
-                        <option value="FAILED">FAILED</option>
-                        <option value="REJECTED">REJECTED</option>
+                        <option value="READY_FOR_REVIEW">Chờ duyệt kết quả</option>
+                        <option value="NEEDS_DATA">Cần bổ sung dữ liệu</option>
+                        <option value="CONFIRMED">Đã xác nhận (Chờ chạy)</option>
+                        <option value="DELIVERED">Đã bàn giao</option>
+                        <option value="FAILED">Thất bại / Lỗi thực thi</option>
+                        <option value="REJECTED">Từ chối tiếp nhận</option>
                       </select>
                     </div>
                     <div>

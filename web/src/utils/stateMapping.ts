@@ -34,6 +34,20 @@ export function mapBackendState(state: string, lang: 'vi' | 'en' = 'vi'): Backen
         return { label: 'Unreconciled', badge: 'bg-purple-950 text-purple-300 border border-purple-700/50' };
       case 'running':
         return { label: 'Running', badge: 'bg-cyan-950 text-cyan-300 border border-cyan-700/50' };
+      case 'ready_for_review':
+        return { label: 'Ready for Review', badge: 'bg-cyan-950 text-cyan-300 border border-cyan-700/50' };
+      case 'needs_data':
+        return { label: 'Needs Data', badge: 'bg-amber-950 text-amber-300 border border-amber-700/50' };
+      case 'needs_clarification':
+        return { label: 'Needs Clarification', badge: 'bg-amber-950 text-amber-300 border border-amber-700/50' };
+      case 'confirmed':
+        return { label: 'Confirmed', badge: 'bg-blue-950 text-blue-300 border border-blue-700/50' };
+      case 'delivered':
+        return { label: 'Delivered', badge: 'bg-emerald-950 text-emerald-300 border border-emerald-700/50' };
+      case 'pending_quote':
+        return { label: 'Pending Quote', badge: 'bg-amber-950 text-amber-300 border border-amber-700/50' };
+      case 'waiting_payment':
+        return { label: 'Waiting Payment', badge: 'bg-amber-950 text-amber-300 border border-amber-700/50' };
       case 'failed':
       case 'error':
         return { label: 'Error', badge: 'bg-rose-950 text-rose-300 border border-rose-700/50' };
@@ -49,6 +63,20 @@ export function mapBackendState(state: string, lang: 'vi' | 'en' = 'vi'): Backen
       return { label: 'Chờ tiếp tục', badge: 'bg-blue-950 text-blue-300 border border-blue-700/50' };
     case 'waiting_approval':
       return { label: 'Chờ duyệt', badge: 'bg-amber-950 text-amber-300 border border-amber-700/50' };
+    case 'ready_for_review':
+      return { label: 'Chờ duyệt kết quả', badge: 'bg-cyan-950 text-cyan-300 border border-cyan-700/50' };
+    case 'needs_data':
+      return { label: 'Cần bổ sung dữ liệu', badge: 'bg-amber-950 text-amber-300 border border-amber-700/50' };
+    case 'needs_clarification':
+      return { label: 'Cần làm rõ', badge: 'bg-amber-950 text-amber-300 border border-amber-700/50' };
+    case 'confirmed':
+      return { label: 'Đã xác nhận', badge: 'bg-blue-950 text-blue-300 border border-blue-700/50' };
+    case 'delivered':
+      return { label: 'Đã bàn giao', badge: 'bg-emerald-950 text-emerald-300 border border-emerald-700/50' };
+    case 'pending_quote':
+      return { label: 'Chờ duyệt báo giá', badge: 'bg-amber-950 text-amber-300 border border-amber-700/50' };
+    case 'waiting_payment':
+      return { label: 'Chờ thanh toán', badge: 'bg-amber-950 text-amber-300 border border-amber-700/50' };
     case 'filled':
     case 'executed':
       return { label: 'Đã khớp', badge: 'bg-emerald-950 text-emerald-300 border border-emerald-700/50' };

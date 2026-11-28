@@ -5,6 +5,7 @@ import { ToastNotification } from '../../components/ToastNotification';
 import { AdminErrorBanner, AdminErrorInfo } from '../../components/AdminErrorBanner';
 import { MetricCard, Panel, StatusBadge } from '../../components/ui/Primitives';
 import { AdminResearchDossierModal } from '../../components/research/AdminResearchDossierModal';
+import { translateOrderStatus } from '../../utils/stateMapping';
 import {
   CheckCircle2,
   Clock,
@@ -545,7 +546,7 @@ export const AdminOrdersUsersPage: React.FC<AdminOrdersUsersPageProps> = ({
                                 : 'warning'
                             }
                           >
-                            {req.status}
+                            {translateOrderStatus(req.status)}
                           </StatusBadge>
                           {unreadCount > 0 && (
                             <span className="px-2 py-0.5 rounded-full bg-cyan-500 text-slate-950 font-bold text-[10px] animate-pulse">
@@ -758,7 +759,7 @@ export const AdminOrdersUsersPage: React.FC<AdminOrdersUsersPageProps> = ({
                               : 'warning'
                           }
                         >
-                          {req.status}
+                          {translateOrderStatus(req.status)}
                         </StatusBadge>
                         {Number(req.unread_messages_count || 0) > 0 && (
                           <span className="px-2 py-0.5 rounded-full bg-cyan-500 text-slate-950 font-bold text-[10px]">
