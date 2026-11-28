@@ -1,32 +1,25 @@
-# ZUPIRUS Quant Lab
+# ZUPIRUS · Nghiên cứu theo đơn
 
-Educational statistical studies of forex, gold, and indices, published as PDF guides.
+Khách tạo tài khoản, chọn nghiên cứu kỹ thuật hoặc vĩ mô, gửi câu hỏi và thời hạn. Nhân viên báo giá VND trong Django Admin. Khách chấp thuận tại trang đơn trước khi nhận báo cáo riêng có thể in hoặc lưu PDF.
 
-ZUPIRUS does not place orders, copy trades, host a cloud MT5 terminal, or rent a VPS. Figures in a guide describe a named historical sample. They are not a forecast and not a promise of profit.
+## Chạy cục bộ
 
-| Host | Who | What |
-| --- | --- | --- |
-| `zupirus.com` and `www.zupirus.com` | Visitors | Landing page and the public library |
-| `app.zupirus.com` | Customers | Preview, USDT checkout, purchased PDFs |
-| `adm.zupirus.com` | Admin | Studies, pricing, publish, orders, buyers |
+Python 3.12. Trong môi trường ảo:
 
-Production runs on one VPS with Docker Compose, Caddy in front of the API on `127.0.0.1:8080`, TimescaleDB/PostgreSQL, and Redis. See `DEPLOY.md` for the commands to run on that machine. See `docs/PIVOT_PLAN.md` for what changed from the old execution product.
+    pip install -r requirements.txt
+    export DEBUG=1
+    python manage.py migrate
+    python manage.py createsuperuser
+    python manage.py runserver
 
-## Local development
+Mở / để đặt đơn, /admin/ để báo giá và xử lý. Để kiểm tra chạy python manage.py test với DEBUG=1.
 
-```bash
-cp .env.example .env
-# Fill POSTGRES_PASSWORD, REDIS_PASSWORD, ENCRYPTION_KEY, ADMIN_PASSWORD.
-# Leave USDT wallet addresses empty until you are ready to take payment.
+## Nghiệp vụ và dữ liệu
 
-python3 -m pip install -r requirements.lock
-npm ci
-python3 -m pytest tests/ -q
-npm test
-```
+Nhân viên nhập URL nguồn và CSV gồm date,close theo thứ tự tăng, một hàng mỗi phiên và cùng đơn vị báo giá. Hệ thống tính lợi suất, biến động và vùng giá từ chuỗi này. Nhân viên diễn giải và ghi điều kiện bác bỏ. Đơn vĩ mô cần thêm sự kiện, ngày, nguồn và các biến giải thích khác. Với câu hỏi vàng sau một nhiệm kỳ, xem xét lợi suất thực, USD và thay đổi chính sách; phân biệt thời điểm công bố và thời điểm có hiệu lực. Mốc chính trị tự nó chưa chứng minh quan hệ nhân quả.
 
-`COMMERCIAL_REPORTS_SALE_ENABLED` stays false until a real guide is published and a receiving wallet is saved in the admin billing settings.
+Chấp thuận báo giá chỉ ghi nhận đồng ý về chi phí. Thu tiền, mua nguồn giá và cấp quyền dữ liệu là các tích hợp riêng. Báo cáo sử dụng dữ liệu do người phân tích cung cấp.
 
-## What a guide contains
+## Vận hành
 
-An admin posts OHLC candles. The lab stores them, runs the same studies every time (session behaviour, volatility regimes, Asia-range breaks, return persistence, hour and weekday seasonality, and the historical path of one illustrative rule), and writes a Vietnamese and English PDF with charts, a version, a date, and a risk disclaimer. The preview is free. The full file is sold with USDT on BEP20 or TRC20. A purchased download can append a page naming the buyer.
+Cấu hình SECRET_KEY, ALLOWED_HOSTS và HTTPS trước khi phục vụ khách; bỏ DEBUG. Chạy migrate, collectstatic rồi gunicorn desk.wsgi. Đặt reverse proxy phục vụ /static/ từ staticfiles/. Bản này dùng SQLite trên ổ đĩa bền vững cho một instance; sao lưu và thử khôi phục trước khi nhận đơn thật. Cơ sở dữ liệu mới độc lập với hệ thống cũ.
