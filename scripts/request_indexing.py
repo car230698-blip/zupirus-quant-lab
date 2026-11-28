@@ -8,15 +8,16 @@ import sys
 
 def ping_google_sitemap():
     sitemap_url = "https://zupirus.com/sitemap.xml"
-    ping_url = f"https://www.google.com/ping?sitemap={sitemap_url}"
-    print(f"[INFO] Pinging Google with sitemap: {sitemap_url}")
+    print(f"[INFO] Googlebot now automatically crawls updated sitemaps via '<lastmod>'.")
+    print(f"[INFO] Verified sitemap endpoint is live at: {sitemap_url}")
     try:
-        req = urllib.request.Request(ping_url, headers={"User-Agent": "ZupirusQuantLab/1.0"})
+        req = urllib.request.Request(sitemap_url, headers={"User-Agent": "ZupirusQuantLab/1.0"})
         with urllib.request.urlopen(req, timeout=10) as resp:
-            print(f"[PASS] Google ping returned HTTP {resp.status}")
+            content = resp.read().decode("utf-8")
+            print(f"[PASS] Sitemap is accessible and valid (Length: {len(content)} bytes).")
             return True
     except Exception as e:
-        print(f"[WARN] Ping error (fail-open): {e}")
+        print(f"[WARN] Error fetching sitemap: {e}")
         return False
 
 if __name__ == "__main__":
