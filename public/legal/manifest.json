@@ -1,0 +1,25 @@
+{
+  "version": "2026-11-30",
+  "documents": [
+    {
+      "source": "docs/eula.mdx",
+      "pdf": "/legal/eula.pdf",
+      "sourceDigest": "842e15e95c2903e305ef7c5158d756d0498fd4e3c5bbcf17d4c0b3b4ecafd2d4"
+    },
+    {
+      "source": "docs/terms.mdx",
+      "pdf": "/legal/terms.pdf",
+      "sourceDigest": "9299708c9ba06d00b1b068dea9114e7bb51d0f68e5a75f41076c3f9339f53512"
+    },
+    {
+      "source": "docs/dpa.mdx",
+      "pdf": "/legal/dpa.pdf",
+      "sourceDigest": "2b86c6b11669b9fd3976ea69409f923814fa8ef4da4b7fd0db976b200fdabcfa"
+    },
+    {
+      "source": "docs/privacy.mdx",
+      "pdf": "/legal/privacy.pdf",
+      "sourceDigest": "0c69b103fbaf38b2073d8c24c9b5696cefc39a2ee2ba9034eaf8e3dfdeb67511"
+    }
+  ]
+}
