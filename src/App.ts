@@ -1327,6 +1327,29 @@ export class App {
         }
       }
 
+      // Prune panels removed from ALL_PANELS (e.g. deleted PRO / non-finance / unavailable panels)
+      // so returning browsers with older localStorage layouts never render removed panels.
+      let prunedStalePanels = false;
+      for (const key of Object.keys(panelSettings)) {
+        if (!Object.prototype.hasOwnProperty.call(ALL_PANELS, key)) {
+          delete panelSettings[key];
+          prunedStalePanels = true;
+        }
+      }
+      if (prunedStalePanels) {
+        saveToStorage(STORAGE_KEYS.panels, panelSettings);
+        for (const orderKey of [PANEL_ORDER_KEY, PANEL_ORDER_KEY + '-bottom-set', PANEL_ORDER_KEY + '-bottom']) {
+          try {
+            const raw = localStorage.getItem(orderKey);
+            if (!raw) continue;
+            const arr = JSON.parse(raw);
+            if (!Array.isArray(arr)) continue;
+            const filtered = arr.filter((k) => typeof k === 'string' && Object.prototype.hasOwnProperty.call(ALL_PANELS, k));
+            if (filtered.length !== arr.length) localStorage.setItem(orderKey, JSON.stringify(filtered));
+          } catch { /* ignore corrupt order storage */ }
+        }
+      }
+
       // One-time migration: expose all panels to existing users (previously variant-gated)
       const UNIFIED_MIGRATION_KEY = 'worldmonitor-unified-panels-v1';
       if (!localStorage.getItem(UNIFIED_MIGRATION_KEY)) {
