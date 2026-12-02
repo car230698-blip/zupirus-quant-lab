@@ -214,33 +214,57 @@ export default async function handler(req) {
     '}',
   ].join('\n');
 
+  const candidateModels = [...new Set([
+    llmModel,
+    'gemini-2.5-flash',
+    'gemini-2.5-flash-lite',
+    'gemini-3.1-flash-lite',
+  ].filter(Boolean))];
+
   try {
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 25_000);
+    let llmRes = null;
+    let lastStatus = 502;
+    let lastErrTxt = '';
 
-    const llmRes = await doFetch(llmUrl, {
-      method: 'POST',
-      signal: controller.signal,
-      headers: {
-        Authorization: `Bearer ${llmKey}`,
-        'Content-Type': 'application/json',
-        'User-Agent': 'ZupirusFinanceMonitor/1.0',
-      },
-      body: JSON.stringify({
-        model: llmModel,
-        temperature: 0.2,
-        response_format: { type: 'json_object' },
-        messages: [
-          { role: 'system', content: systemPrompt },
-          { role: 'user', content: userPrompt },
-        ],
-      }),
-    });
-    clearTimeout(timer);
+    for (const model of candidateModels) {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 20_000);
+      try {
+        const res = await doFetch(llmUrl, {
+          method: 'POST',
+          signal: controller.signal,
+          headers: {
+            Authorization: `Bearer ${llmKey}`,
+            'Content-Type': 'application/json',
+            'User-Agent': 'ZupirusFinanceMonitor/1.0',
+          },
+          body: JSON.stringify({
+            model,
+            temperature: 0.2,
+            response_format: { type: 'json_object' },
+            messages: [
+              { role: 'system', content: systemPrompt },
+              { role: 'user', content: userPrompt },
+            ],
+          }),
+        });
+        clearTimeout(timer);
+        if (res.ok) {
+          llmRes = res;
+          break;
+        }
+        lastStatus = res.status;
+        lastErrTxt = await res.text().catch(() => '');
+        // Retry with next fallback model on transient 503/429/404/500
+        if (![404, 429, 500, 502, 503, 504].includes(res.status)) break;
+      } catch (fetchErr) {
+        clearTimeout(timer);
+        lastErrTxt = fetchErr instanceof Error ? fetchErr.message : String(fetchErr);
+      }
+    }
 
-    if (!llmRes.ok) {
-      const errTxt = await llmRes.text().catch(() => '');
-      return jsonResponse({ error: 'llm_upstream_error', status: llmRes.status, detail: errTxt.slice(0, 200) }, 502, corsHeaders);
+    if (!llmRes) {
+      return jsonResponse({ error: 'llm_upstream_error', status: lastStatus, detail: lastErrTxt.slice(0, 200) }, 502, corsHeaders);
     }
 
     const llmJson = await llmRes.json();
