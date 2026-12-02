@@ -189,9 +189,9 @@ const VARIANT_LAYER_ORDER: Record<MapVariant, Array<keyof MapLayers>> = {
   ],
   finance: [
     'stockExchanges', 'financialCenters', 'centralBanks', 'commodityHubs',
-    'gulfInvestments', 'tradeRoutes', 'cables', 'pipelines',
-    'outages', 'weather', 'canadaRoads', 'economic', 'waterways', 'canadaAlerts',
-    'resilienceScore', 'natural', 'cyberThreats', 'sanctions', 'dayNight',
+    'gulfInvestments', 'economic', 'tradeRoutes', 'waterways', 'pipelines',
+    'sanctions', 'conflicts', 'ucdpEvents', 'hotspots', 'bases', 'military',
+    'ciiChoropleth', 'dayNight',
   ],
   happy: [
     'positiveEvents', 'kindness', 'happiness', 'resilienceScore',
@@ -236,11 +236,7 @@ export function getOrderedLayerKeys(variant: MapVariant): Array<keyof MapLayers>
 }
 
 export function getCompleteLayerCatalogKeys(variant: MapVariant): Array<keyof MapLayers> {
-  const primary = getOrderedLayerKeys(variant);
-  const seen = new Set(primary);
-  const rest = (Object.keys(LAYER_REGISTRY) as Array<keyof MapLayers>)
-    .filter(k => !seen.has(k) && !isSunsetLayer(k));
-  return [...primary, ...rest];
+  return getOrderedLayerKeys(variant);
 }
 
 export function getLayersForVariant(variant: MapVariant, kind: RendererKind): LayerDefinition[] {

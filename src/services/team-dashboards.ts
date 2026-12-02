@@ -260,7 +260,7 @@ export async function loadTeamDashboards(userId: string): Promise<TeamDashboards
   if (!result.team) return null;
   return {
     team: result.team,
-    dashboards: result.dashboards.map((d) => ({ ...d, id: String(d.id) })),
+    dashboards: result.dashboards.map((d: Record<string, unknown>) => ({ ...d, id: String(d.id) })),
   };
 }
 

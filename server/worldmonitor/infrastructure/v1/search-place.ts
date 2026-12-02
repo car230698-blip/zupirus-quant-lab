@@ -10,7 +10,7 @@ import { cachedFetchJsonWithMeta } from '../../../_shared/redis';
 import { checkScopedRateLimit, readTrustedRateLimitPrincipal } from '../../../_shared/rate-limit';
 import { getClientRateLimitKey } from '../../../_shared/client-ip';
 import { sha256Hex } from '../../../_shared/hash';
-import { isOrbitalWatchEnabled } from '../../orbital/v1/dark-launch';
+const isOrbitalWatchEnabled = () => false;
 
 const NOMINATIM_SEARCH = 'https://nominatim.openstreetmap.org/search';
 const USER_AGENT = 'WorldMonitor/2.0 (https://worldmonitor.app)';

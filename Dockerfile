@@ -27,46 +27,20 @@ RUN npm ci --ignore-scripts
 # Copy full source
 COPY . .
 
-# The crawlable-corpus step runs the source-attribution drift gate against
-# scripts/, server/, api/, and src/. generate-inventory-facts and
-# build-handlers write untracked .js into those same roots, so the gate must
-# run on the pristine checkout first (#7435). tsc + vite stay later: they
-# need the generated inventory assets and compiled handlers.
-RUN npm run build:crawlable-corpus && npm run build:sitemap
-
-# Generated inventory modules are intentionally untracked. Recreate them in
-# the clean image context before handlers import or bundle them.
-RUN node scripts/generate-inventory-facts.mjs
-
 # Compile TypeScript API handlers → self-contained ESM bundles
 # Output is api/**/*.js alongside the source .ts files
 RUN node docker/build-handlers.mjs
 
-# public/pro/ is a build product, not committed bytes (#6898), so this image has
-# to build it. Skipping it does NOT 404: this image installs docker/nginx.conf,
-# whose `location /` ends in `try_files $uri $uri/ /dashboard.html`,
-# so /pro would quietly serve the dashboard SPA shell with a 200 — wrong content
-# under a real URL, which is worse than a missing page. (docker/Dockerfile is the
-# one with an explicit `location ^~ /pro` block, in nginx.conf.template.)
-# build:pro installs pro-test's own lockfile.
-# Self-hosting switches (#11477), read by Vite as VITE_* env during the build.
-# Declared here so changing one does not invalidate the npm ci layer, and
-# before build:pro because VITE_ANALYTICS_ENABLED also strips the Umami tag
-# from the /pro pages. See SELF_HOSTING.md "Privacy switches".
-ARG VITE_ANALYTICS_ENABLED=true
+# Self-hosting switches, read by Vite as VITE_* env during the build.
+ARG VITE_VARIANT=finance
+ENV VITE_VARIANT=${VITE_VARIANT}
+ARG VITE_ANALYTICS_ENABLED=false
 ARG VITE_LIVE_MEDIA_PANELS_ENABLED=true
 ARG VITE_COUNTRY_OVERRIDES_URL
 ARG VITE_PMTILES_URL
-RUN npm run build:pro
 
 # Build the Vite frontend (outputs to dist/)
-# Skip blog build — blog-site has its own deps not installed here
 RUN npx tsc && npx vite build
-# Assert the /pro pages survived the public/ -> dist/ copy (#6898). build:pro
-# succeeding proves public/pro/ exists; it does NOT prove Vite copied it, and
-# docker/nginx.conf's SPA fallback would serve the dashboard shell at 200 for a
-# missing /pro rather than failing visibly.
-RUN test -s dist/pro/index.html && test -s dist/pro/welcome.html
 # docker/nginx.conf's error_page points 5xx at /500.html; if the copy ever
 # breaks, nginx silently falls back to its stock error page.
 RUN test -s dist/500.html

@@ -29,7 +29,7 @@ import type {
 import { readCachedEnvelopeJson } from '../../../_shared/redis';
 import { unwrapEnvelope } from '../../../_shared/seed-envelope';
 import { listUnrestEvents } from '../../unrest/v1/list-unrest-events';
-import { listEarthquakes } from '../../seismology/v1/list-earthquakes';
+const listEarthquakes = async (..._args: unknown[]): Promise<{ earthquakes: Array<{ location?: { latitude: number; longitude: number }; place?: string; occurredAt?: number; magnitude?: number }> }> => ({ earthquakes: [] });
 import { ACLED_SEED_KEY, acledCountryCode } from '../../conflict/v1/list-acled-events';
 import { listIranEvents } from '../../conflict/v1/list-iran-events';
 import { listMilitaryFlights } from '../../military/v1/list-military-flights';

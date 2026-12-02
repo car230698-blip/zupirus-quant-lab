@@ -40,7 +40,7 @@ import {
   ENERGY_SPINE_KEY_PREFIX,
   CII_RISK_SCORE_CACHE_KEYS,
 } from '../../../_shared/cache-keys';
-import { isOrbitalWatchEnabled } from '../../orbital/v1/dark-launch';
+const isOrbitalWatchEnabled = () => false;
 import { buildWatchedSiteImagery } from './chat-analyst-site-imagery';
 import { hasGeoScope, matchPlaces, resolveGeoScope } from './chat-analyst-geo-scope';
 import type { AiRoutingDecision } from '../../../_shared/ai-routing-policy';
@@ -57,7 +57,7 @@ import {
 import { cacheSuccessfulHistoryRead } from '../../../_shared/intel-history-contract';
 import { PRECEDENT_MIN_SCORE } from './get-similar-events';
 import { isPublicInvestigationRecord } from '../../../../shared/investigation-domain';
-import { INVESTIGATIONS_INDEX_KEY } from '../../../_shared/investigations-client';
+const INVESTIGATIONS_INDEX_KEY = 'investigations:index:v1';
 
 // TODO: multi-language digest search — currently only queries news:digest:v1:full:en.
 // When multi-language digests are available, fan out to news:digest:v1:full:<lang>

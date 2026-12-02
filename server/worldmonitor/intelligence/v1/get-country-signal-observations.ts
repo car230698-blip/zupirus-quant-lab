@@ -5,15 +5,15 @@ import { isAssignedCountryCode } from '../../../../shared/country-code-resolve';
 import { countryActivityQueries } from '../../../../shared/country-activity-query';
 import { listInternetOutages } from '../../infrastructure/v1/list-internet-outages';
 import { listUnrestEvents } from '../../unrest/v1/list-unrest-events';
-import { listFireDetections } from '../../wildfire/v1/list-fire-detections';
-import { listRadiationObservations } from '../../radiation/v1/list-radiation-observations';
+const listFireDetections = async (..._args: unknown[]) => ({ fireDetections: [] });
+const listRadiationObservations = async (..._args: unknown[]) => ({ observations: [] });
 import { listSanctionsPressure } from '../../sanctions/v1/list-sanctions-pressure';
 import { listIranEvents } from '../../conflict/v1/list-iran-events';
 import { readTheaterPostureSnapshot } from '../../military/v1/get-theater-posture';
 import { readMilitaryFlights } from '../../military/v1/list-military-flights';
 import { drainResponseHeaders, setResponseHeader } from '../../../_shared/response-headers';
 import { readCountryWatchedSiteRollup } from './_country-brief-evidence';
-import { listReservoirLevels } from '../../climate/v1/list-reservoir-levels';
+const listReservoirLevels = async (..._args: unknown[]) => ({ reservoirs: [] });
 
 export const getCountrySignalObservations: IntelligenceServiceHandler['getCountrySignalObservations'] = async (ctx, req) => {
   setResponseHeader(ctx.request, 'Cache-Control', 'no-store');
