@@ -32473,3 +32473,9 @@ body.playback-mode .analyst-floating-backdrop,
     font-size: 16px;
   }
 }
+
+/* Self-hosted Finance edition: hide all Pro-locked Country Brief cards */
+.cdp-card:has(.cdp-pro-locked),
+.cdp-pro-locked {
+  display: none !important;
+}

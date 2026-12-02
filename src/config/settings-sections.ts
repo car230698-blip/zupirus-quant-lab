@@ -85,7 +85,7 @@ export const SETTINGS_GROUPS = [
       {
         id: 'notifications', labelKey: 'header.tabNotifications', descKey: 'settings.descriptions.notifications', owner: 'shell',
         keywordsKey: 'settings.keywords.notifications',
-        available: (f) => !f.isDesktopApp,
+        available: () => false,
       },
     ],
   },
@@ -114,24 +114,27 @@ export const SETTINGS_GROUPS = [
     id: 'developer', labelKey: 'settings.groups.developer', sections: [
       {
         id: 'api-keys', labelKey: 'settings.sections.apiKeys', descKey: 'settings.descriptions.apiKeys', owner: 'shell', badge: 'pro',
+        available: () => false,
         keywordsKey: 'settings.keywords.apiKeys',
       },
       {
         id: 'embeds', labelKey: 'settings.sections.embeds', descKey: 'settings.descriptions.embeds', owner: 'shell', badge: 'pro',
-        available: (f) => f.embedAccess,
+        available: () => false,
         keywordsKey: 'settings.keywords.embeds',
       },
       {
         id: 'mcp-clients', labelKey: 'settings.sections.aiAgents', descKey: 'settings.descriptions.aiAgents', owner: 'shell',
+        available: () => false,
         keywordsKey: 'settings.keywords.aiAgents',
       },
     ],
   },
   {
     id: 'app', labelKey: 'settings.groups.app', sections: [
-      { id: 'sync', labelKey: 'settings.sections.sync', owner: 'preferences', keywordsKey: 'settings.keywords.sync' },
+      { id: 'sync', labelKey: 'settings.sections.sync', owner: 'preferences', available: () => false, keywordsKey: 'settings.keywords.sync' },
       {
         id: 'about', labelKey: 'settings.sections.about', descKey: 'settings.descriptions.about', owner: 'shell',
+        available: () => false,
         keywordsKey: 'settings.keywords.about',
       },
     ],

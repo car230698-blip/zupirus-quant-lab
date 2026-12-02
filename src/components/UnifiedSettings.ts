@@ -1115,7 +1115,7 @@ export class UnifiedSettings {
             <input type="search" class="us-search-input" data-settings-search autocomplete="off" spellcheck="false"
               placeholder="${escapeHtml(t('modals.settingsWindow.shellSearchPlaceholder'))}" aria-label="${escapeHtml(t('modals.settingsWindow.shellSearchPlaceholder'))}" aria-controls="us-home-rows">
           </div>
-          ${this.config.isDesktopApp ? '' : '<div class="us-install-slot" data-pwa-install-entry></div>'}
+          <!-- Install App card removed in self-hosted Finance edition -->
           <div class="us-home-rows" id="us-home-rows" data-settings-rows></div>
           <p class="us-search-empty" data-settings-empty aria-live="polite"></p>
         </nav>

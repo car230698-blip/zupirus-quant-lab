@@ -3567,25 +3567,9 @@ export class CountryDeepDivePanel implements CountryBriefPanel {
   public updateBrief(data: CountryIntelData): void {
     if (!this.briefBody || data.code !== this.currentCode) return;
     this.briefBody.replaceChildren();
-    if (data.accessNotice) {
+    if (data.accessNotice && data.accessNotice !== 'sign-in' && data.accessNotice !== 'pro') {
       const notice = this.el('div', 'cdp-brief-access');
-      const message = data.accessNotice === 'sign-in' ? 'premium.signInToUnlock'
-        : data.accessNotice === 'pro' ? 'premium.upgradeDesc' : 'countryBrief.briefUnavailable';
-      notice.append(this.el('p', 'panel-locked-desc', t(message)));
-      if (data.accessNotice === 'sign-in') {
-        const button = this.el('button', 'panel-locked-cta', t('auth.signIn'));
-        button.type = 'button';
-        button.addEventListener('click', () => {
-          void import('@/services/clerk')
-            .then(({ openSignIn }) => openSignIn())
-            .catch(() => showToast(t('countryBrief.briefUnavailable')));
-        });
-        notice.append(button);
-      } else if (data.accessNotice === 'pro') {
-        const link = this.el('a', 'panel-locked-cta', t('premium.upgradeToPro'));
-        link.href = '/pro#pricing';
-        notice.append(link);
-      }
+      notice.append(this.el('p', 'panel-locked-desc', t('countryBrief.briefUnavailable')));
       this.briefBody.append(notice);
     }
 
@@ -3845,7 +3829,8 @@ export class CountryDeepDivePanel implements CountryBriefPanel {
     }
 
     const summaryGrid = this.el('div', 'cdp-summary-grid');
-    summaryGrid.append(scoreCard, this.renderResilienceWidgetSlot(code));
+    summaryGrid.append(scoreCard);
+    void this.renderResilienceWidgetSlot;
 
     const bodyGrid = this.el('div', 'cdp-grid');
     const isPro = this.canRequestPremium();
