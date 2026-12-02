@@ -167,28 +167,18 @@ import type {
 } from '@/components/MarketPanel';
 import type { ChinaCorporateDisclosureSnapshot } from '@/components/market-disclosures';
 
-import type { StockAnalysisPanel } from '@/components/StockAnalysisPanel';
 import type { DigestCoverageSummary } from '@/components/StatusPanel';
-import type { StockBacktestPanel } from '@/components/StockBacktestPanel';
 import type { PredictionPanel } from '@/components/PredictionPanel';
 import type { StrategicPosturePanel } from '@/components/StrategicPosturePanel';
 
 import type { EconomicPanel } from '@/components/EconomicPanel';
-import type { GlobalProcurementPanel } from '@/components/GlobalProcurementPanel';
 import type { GlobalTenderFilters } from '@/services/global-tenders';
 import type { EnergyComplexPanel } from '@/components/EnergyComplexPanel';
-import type { TechReadinessPanel } from '@/components/TechReadinessPanel';
-import type { UcdpEventsPanel } from '@/components/UcdpEventsPanel';
-import type { TradePolicyPanel } from '@/components/TradePolicyPanel';
 import type { SupplyChainPanel } from '@/components/SupplyChainPanel';
 import type { ChinaCorridorPanel } from '@/components/ChinaCorridorPanel';
 import type { ChinaActivityNowcastPanel } from '@/components/ChinaActivityNowcastPanel';
-import type { DiseaseOutbreaksPanel } from '@/components/DiseaseOutbreaksPanel';
-import type { SocialVelocityPanel } from '@/components/SocialVelocityPanel';
-import type { WsbTickerScannerPanel } from '@/components/WsbTickerScannerPanel';
 import type { AAIISentimentPanel } from '@/components/AAIISentimentPanel';
 import type { MarketBreadthPanel } from '@/components/MarketBreadthPanel';
-import type { SatelliteFiresPanel } from '@/components/SatelliteFiresPanel';
 import { classifyNewsItem } from '@/services/positive-classifier';
 import { fetchGivingSummary } from '@/services/giving';
 import { fetchProgressData } from '@/services/progress-data';
@@ -224,8 +214,6 @@ import {
 // Tech activity remains lazy-imported by hub-activity-hydration so the
 // tech-activity → tech-hub-index → ~62KB tech-geo chain stays off the eager
 // dashboard critical path (#4404).
-import type { GeoHubsPanel } from '@/components/GeoHubsPanel';
-import type { TechHubsPanel } from '@/components/TechHubsPanel';
 import { EconomicServiceClient, MarketServiceClient, ResearchServiceClient } from '@/services/generated-rpc-clients';
 
 import { protoItemToNewsItem } from '@/services/news-digest-items';
@@ -1461,7 +1449,7 @@ export class DataLoaderManager implements AppModule {
     // check via forceAll — so gate on the variant defaults, and also load a
     // panel the user added on another edition: the seed is global.
     if ((isPanelInVariantDefaults('tech-readiness') || this.ctx.panelSettings?.['tech-readiness']?.enabled === true) && shouldLoad('tech-readiness')) {
-      tasks.push({ name: 'techReadiness', task: () => runGuarded('techReadiness', () => (this.ctx.panels['tech-readiness'] as TechReadinessPanel)?.refresh()) });
+      tasks.push({ name: 'techReadiness', task: () => runGuarded('techReadiness', () => (this.ctx.panels['tech-readiness'] as any)?.refresh()) });
     }
     if (SITE_VARIANT !== 'happy' && shouldLoad('thermal-escalation')) {
       tasks.push({ name: 'thermalEscalation', task: () => runGuarded('thermalEscalation', () => this.loadThermalEscalations()) });
@@ -2563,7 +2551,7 @@ export class DataLoaderManager implements AppModule {
       }
 
       hydrateGeoHubPanelFromClusters(
-        this.ctx.panels['geo-hubs'] as GeoHubsPanel | undefined,
+        this.ctx.panels['geo-hubs'] as any | undefined,
         this.ctx.latestClusters,
         { allowEmpty: true },
       );
@@ -2603,7 +2591,7 @@ export class DataLoaderManager implements AppModule {
   }
 
   async loadStockAnalysis(): Promise<void> {
-    const panel = this.ctx.panels['stock-analysis'] as StockAnalysisPanel | undefined;
+    const panel = this.ctx.panels['stock-analysis'] as any | undefined;
     if (!panel) return;
 
     // Bump generation so any in-flight insider fetch from a prior invocation
@@ -2682,7 +2670,7 @@ export class DataLoaderManager implements AppModule {
   }
 
   private async loadInsiderDataForPanel(
-    panel: StockAnalysisPanel,
+    panel: any,
     symbols: string[],
     snapshotsToReRender: StockAnalysisResult[],
     historyForReRender: StockAnalysisHistory,
@@ -2710,7 +2698,7 @@ export class DataLoaderManager implements AppModule {
   }
 
   async loadStockBacktest(): Promise<void> {
-    const panel = this.ctx.panels['stock-backtest'] as StockBacktestPanel | undefined;
+    const panel = this.ctx.panels['stock-backtest'] as any | undefined;
     if (!panel) return;
 
     try {
@@ -3869,7 +3857,7 @@ export class DataLoaderManager implements AppModule {
         ucdpReceived = true;
         ucdpFromCache = result.fromCache;
         const aggregates = !wantsFullUcdpSet ? hydratedUcdp?.aggregates : undefined;
-        (this.ctx.panels['ucdp-events'] as UcdpEventsPanel)?.setEvents(
+        (this.ctx.panels['ucdp-events'] as any)?.setEvents(
           events,
           aggregates,
         );
@@ -4612,7 +4600,7 @@ export class DataLoaderManager implements AppModule {
 
   async loadGlobalTenders(filters?: GlobalTenderFilters, append = false, signal?: AbortSignal): Promise<void> {
     if (signal?.aborted) return;
-    const procurementPanel = this.ctx.panels['global-procurement'] as GlobalProcurementPanel | undefined;
+    const procurementPanel = this.ctx.panels['global-procurement'] as any | undefined;
     if (!procurementPanel) return;
     const isScopedFilterRequest = filters !== undefined && signal !== undefined;
     if (
@@ -4650,7 +4638,7 @@ export class DataLoaderManager implements AppModule {
       return signal?.aborted === true || requestGeneration !== this.globalTenderGeneration;
     };
     try {
-      procurementPanel.setRequestHandler((nextFilters, shouldAppend, requestSignal) => {
+      procurementPanel.setRequestHandler((nextFilters: any, shouldAppend: any, requestSignal: any) => {
         return this.loadGlobalTenders(nextFilters, shouldAppend, requestSignal);
       });
       procurementPanel.setPrincipalResetHandler(() => this.resetGlobalTendersForPrincipal());
@@ -4725,7 +4713,7 @@ export class DataLoaderManager implements AppModule {
     this.globalTenderGeneration += 1;
     this.activeGlobalTenderScopedGeneration = null;
     this.globalTenderFilters = {};
-    const procurementPanel = this.ctx.panels['global-procurement'] as GlobalProcurementPanel | undefined;
+    const procurementPanel = this.ctx.panels['global-procurement'] as any | undefined;
     procurementPanel?.clear();
     // The only call site is fire-and-forget — `void this.dataLoader
     // .clearGlobalTenders()` in App.ts on the premium->free transition — so an
@@ -4792,7 +4780,7 @@ export class DataLoaderManager implements AppModule {
     // we don't fire 6 RPCs that all 401 on every page load — fixes the
     // console-noise + Sentry-noise bug from the 2026-04-22 trace.
     if (!hasPremiumAccess()) return;
-    const tradePanel = this.ctx.panels['trade-policy'] as TradePolicyPanel | undefined;
+    const tradePanel = this.ctx.panels['trade-policy'] as any | undefined;
     if (!tradePanel) return;
     const generation = tradePanel.beginDataLoad();
 
@@ -4953,7 +4941,7 @@ export class DataLoaderManager implements AppModule {
     try {
       const data = await fetchDiseaseOutbreaks();
       if (Array.isArray(data.outbreaks) && Number.isFinite(data.fetchedAt) && data.fetchedAt > 0) {
-        const panel = this.ctx.panels['disease-outbreaks'] as DiseaseOutbreaksPanel | undefined;
+        const panel = this.ctx.panels['disease-outbreaks'] as any | undefined;
         panel?.updateData(data.outbreaks);
         this.ctx.map?.setDiseaseOutbreaks(data.outbreaks);
         this.ctx.map?.setLayerReady('diseaseOutbreaks', true);
@@ -4967,7 +4955,7 @@ export class DataLoaderManager implements AppModule {
     try {
       const data = await fetchSocialVelocity();
       if (data.posts?.length) {
-        const panel = this.ctx.panels['social-velocity'] as SocialVelocityPanel | undefined;
+        const panel = this.ctx.panels['social-velocity'] as any | undefined;
         panel?.updateData(data.posts);
       }
     } catch (e) {
@@ -4976,7 +4964,7 @@ export class DataLoaderManager implements AppModule {
   }
 
   async loadWsbTickers(): Promise<void> {
-    const panel = this.ctx.panels['wsb-ticker-scanner'] as WsbTickerScannerPanel | undefined;
+    const panel = this.ctx.panels['wsb-ticker-scanner'] as any | undefined;
     if (!panel) return;
     try {
       await panel.fetchData();
@@ -5023,7 +5011,7 @@ export class DataLoaderManager implements AppModule {
   // its previous contents on load failure, but the failure is logged: a silent
   // swallow here leaves the panel on "Loading..." with no way to diagnose it. (#4404)
   private applyTechHubActivities(): void {
-    const techHubsPanel = this.ctx.panels['tech-hubs'] as TechHubsPanel | undefined;
+    const techHubsPanel = this.ctx.panels['tech-hubs'] as any | undefined;
     if (!techHubsPanel) return;
     void hydrateTechHubPanelFromClusters(techHubsPanel, this.ctx.latestClusters, { allowEmpty: true })
       .catch((err) => {
@@ -5051,7 +5039,7 @@ export class DataLoaderManager implements AppModule {
       if (this.ctx.latestClusters.length > 0) {
         dataFreshness.recordUpdate('gdelt', this.ctx.latestClusters.length);
         hydrateGeoHubPanelFromClusters(
-          this.ctx.panels['geo-hubs'] as GeoHubsPanel | undefined,
+          this.ctx.panels['geo-hubs'] as any | undefined,
           this.ctx.latestClusters,
           { allowEmpty: true },
         );
@@ -5100,7 +5088,7 @@ export class DataLoaderManager implements AppModule {
       if (fireResult.skipped) {
         this.ctx.intelligenceCache.satelliteFires = [];
         this.ctx.map?.setFires([]);
-        (this.ctx.panels['satellite-fires'] as SatelliteFiresPanel)?.update(summarizeFires({}), 0);
+        (this.ctx.panels['satellite-fires'] as any)?.update(summarizeFires({}), 0);
         await runSignalAggregator(this.ctx.statusPanel, 'satellite fires', (aggregator) => aggregator.ingestSatelliteFires([]));
         dataFreshness.recordError('firms', fireResult.reason ?? 'no_data');
         // en.json carries panels.satelliteFires as a flat title string, so the
@@ -5126,12 +5114,12 @@ export class DataLoaderManager implements AppModule {
 
         this.ctx.map?.setFires(toMapFires(flat));
 
-        (this.ctx.panels['satellite-fires'] as SatelliteFiresPanel)?.update(summarizeFires(regions), totalCount);
+        (this.ctx.panels['satellite-fires'] as any)?.update(summarizeFires(regions), totalCount);
 
         dataFreshness.recordUpdate('firms', totalCount);
       } else {
         this.ctx.intelligenceCache.satelliteFires = [];
-        (this.ctx.panels['satellite-fires'] as SatelliteFiresPanel)?.update(summarizeFires({}), 0);
+        (this.ctx.panels['satellite-fires'] as any)?.update(summarizeFires({}), 0);
       }
       this.ctx.statusPanel?.updateApi('FIRMS', { status: 'ok' });
     } catch (e) {

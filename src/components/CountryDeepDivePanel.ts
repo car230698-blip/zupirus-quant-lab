@@ -208,7 +208,7 @@ export class CountryDeepDivePanel implements CountryBriefPanel {
   private intelMemorySignalCleanup: (() => void) | null = null;
   private scoreCard: HTMLElement | null = null;
   private factsBody: HTMLElement | null = null;
-  private resilienceWidget: import('@/components/ResilienceWidget').ResilienceWidget | null = null;
+  private resilienceWidget: { destroy(): void; refresh(): void; setEnergyMix(mix: CountryEnergyProfileData): void; getElement(): HTMLElement } | null = null;
   private pendingResilienceEnergyMix: CountryEnergyProfileData | null = null;
   private reservoirContext: { code: string; reservoirs: ReservoirLevel[] } | null = null;
   private reservoirContextEl: HTMLElement | null = null;
@@ -2152,18 +2152,8 @@ export class CountryDeepDivePanel implements CountryBriefPanel {
       const { PipelineStatusPanel } = await import('./PipelineStatusPanel');
       const panel = new PipelineStatusPanel(client); detailPanel = panel;
       show = website ? () => panel.presentCountryDetail(code, id) : () => panel.presentDetail({ ...data!.pipelines!, pipelines: rows! }, id);
-    } else if (type === 'storage') {
-      const rows = data?.facilities?.facilities.filter(f => f.country === code);
-      if (!website && !rows?.some(f => f.id === id)) throw new Error('Storage facility is not in this country.');
-      const { StorageFacilityMapPanel } = await import('./StorageFacilityMapPanel');
-      const panel = new StorageFacilityMapPanel(client); detailPanel = panel;
-      show = website ? () => panel.presentCountryDetail(code, id) : () => panel.presentDetail({ ...data!.facilities!, facilities: rows! }, id);
     } else {
-      const rows = data?.shortages?.shortages.filter(s => s.country === code && !s.resolvedAt);
-      if (!rows?.some(s => s.id === id)) throw new Error('Fuel shortage is not active in this country.');
-      const { FuelShortagePanel } = await import('./FuelShortagePanel');
-      const panel = new FuelShortagePanel(client); detailPanel = panel;
-      show = () => panel.presentDetail({ ...data!.shortages!, shortages: rows }, id);
+      throw new Error('Only pipeline detail views are enabled in finance mode.');
     }
     if (signal.aborted || this.signal !== signal || this.currentCode !== code || this.outputClose) { detailPanel.destroy(); return; }
     const output = this.el('div', 'cdp-atlas-output');
@@ -4276,58 +4266,12 @@ export class CountryDeepDivePanel implements CountryBriefPanel {
     this.pendingResilienceEnergyMix = null;
   }
 
-  private renderResilienceWidgetSlot(code: string): HTMLElement {
+  private renderResilienceWidgetSlot(_code: string): HTMLElement {
     const slot = this.el('div', 'cdp-card resilience-widget');
-    slot.append(this.makeLoading(t('countryBrief.loadingResilienceScore')));
-    const requestId = ++this.resilienceWidgetRequestId;
-
-    const renderFallback = (error: unknown) => {
-      if (requestId !== this.resilienceWidgetRequestId) return;
-      this.resilienceWidget?.destroy();
-      this.resilienceWidget = null;
-      console.warn('[CountryDeepDivePanel] Failed to load resilience widget', error);
-      this.captureCountryDeepDiveLoadFailure(error, code, {
-        message: 'Resilience widget lazy load failed',
-        widget: 'resilience',
-      });
-      slot.replaceChildren(this.makeEmpty(t('countryBrief.resilienceScoreUnavailable')));
-    };
-
-    this.hostedResilienceRead = import('@/components/ResilienceWidget')
-      .then(({ ResilienceWidget }) => {
-        if (requestId !== this.resilienceWidgetRequestId) return;
-        if (typeof ResilienceWidget !== 'function') throw new Error('ResilienceWidget export is unavailable.');
-        const widget = new ResilienceWidget(code, this.source?.mode === 'host' ? { load: country => this.source!.resilience(country, this.signal) } : undefined);
-        try {
-          if (this.pendingResilienceEnergyMix) {
-            widget.setEnergyMix(this.pendingResilienceEnergyMix);
-          }
-          this.replaceResilienceSlot(slot, widget.getElement());
-          this.resilienceWidget = widget;
-        } catch (error) {
-          widget.destroy();
-          throw error;
-        }
-      })
-      .catch(renderFallback);
-
+    slot.style.display = 'none';
     return slot;
   }
 
-  private replaceResilienceSlot(slot: HTMLElement, next: HTMLElement): void {
-    if (typeof slot.replaceWith === 'function') {
-      slot.replaceWith(next);
-      return;
-    }
-    if (typeof slot.parentNode?.replaceChild === 'function') {
-      slot.parentNode.replaceChild(next, slot);
-      return;
-    }
-    if (typeof slot.parentNode?.insertBefore === 'function' && typeof slot.parentNode?.removeChild === 'function') {
-      slot.parentNode.insertBefore(next, slot);
-      slot.parentNode.removeChild(slot);
-    }
-  }
 
   private tearDownFollowButton(): void {
     if (this.followButtonTeardown) {

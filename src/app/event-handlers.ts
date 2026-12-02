@@ -7,7 +7,6 @@ import type {
 import type { SettingsSectionId } from '@/config/settings-sections';
 import { applyVisibleMapDimension } from '@/app/map-dimension-control';
 import type { UnifiedSettingsConfig } from '@/components/UnifiedSettings';
-import type { AirlineIntelPanel } from '@/components/AirlineIntelPanel';
 import type { CustomWidgetPanel } from '@/components/CustomWidgetPanel';
 import { deleteWidget, getWidget, saveWidget, isProUser, isProTierResolved } from '@/services/widget-store';
 import { hasPremiumAccess } from '@/services/panel-gating';
@@ -28,7 +27,6 @@ import {
 } from '@/config/panels';
 import { applySetPanelEnabled } from '@/app/panel-enablement';
 import type { SetPanelEnabledResult } from '@/config/panel-enablement';
-import type { McpDataPanel } from '@/components/McpDataPanel';
 import { deleteMcpPanel, getMcpPanel, saveMcpPanel } from '@/services/mcp-store';
 import type { PanelConfig, MapLayers, MilitaryFlight } from '@/types';
 import type { MapView } from '@/components/MapContainer';
@@ -1046,7 +1044,7 @@ export class EventHandlerManager implements AppModule {
         existingSpec: spec,
         onComplete: (updated) => {
           saveMcpPanel(updated);
-          (this.ctx.panels[updated.id] as McpDataPanel | undefined)?.updateSpec(updated);
+          (this.ctx.panels[updated.id] as any | undefined)?.updateSpec(updated);
         },
       })).catch((err) => console.error('[mcp-connect] failed to lazy-load McpConnectModal', err));
     }) as EventListener);
@@ -1731,7 +1729,7 @@ export class EventHandlerManager implements AppModule {
     }
 
     if (layer === 'flights') {
-      const airlineIntel = this.ctx.panels['airline-intel'] as AirlineIntelPanel | undefined;
+      const airlineIntel = this.ctx.panels['airline-intel'] as any | undefined;
       airlineIntel?.setLiveMode(enabled);
     }
 
@@ -2112,7 +2110,7 @@ export class EventHandlerManager implements AppModule {
     }
 
     if (layer === 'flights') {
-      const airlineIntel = this.ctx.panels['airline-intel'] as AirlineIntelPanel | undefined;
+      const airlineIntel = this.ctx.panels['airline-intel'] as any | undefined;
       airlineIntel?.setLiveMode(enabled);
     }
 
@@ -3037,10 +3035,10 @@ export class EventHandlerManager implements AppModule {
       this.applyMapLayerChange(layer, enabled, source);
     });
 
-    // Forward live aircraft positions from map to AirlineIntelPanel + cache + search index
+    // Forward live aircraft positions from map to any + cache + search index
     this.ctx.map?.setOnAircraftPositionsUpdate((positions) => {
       this.ctx.intelligenceCache.aircraftPositions = positions;
-      const airlineIntel = this.ctx.panels['airline-intel'] as AirlineIntelPanel | undefined;
+      const airlineIntel = this.ctx.panels['airline-intel'] as any | undefined;
       airlineIntel?.updateLivePositions(positions);
       const military = this.ctx.intelligenceCache.military?.flights ?? [];
       this.callbacks.updateFlightSource?.(positions, military);

@@ -81,10 +81,8 @@ import { BreakingNewsBanner } from '@/components/BreakingNewsBanner';
 import { initBreakingNewsAlerts, destroyBreakingNewsAlerts } from '@/services/breaking-news-alerts';
 import { markLcpDebug } from '@/utils/lcp-debug';
 import { safeStorageGet, safeStorageSet, safeStorageSetChecked, safeStorageRemoveChecked } from '@/utils/safe-storage';
-import type { ServiceStatusPanel } from '@/components/ServiceStatusPanel';
 import type { MonitorPanel } from '@/components/MonitorPanel';
 import type { StablecoinPanel } from '@/components/StablecoinPanel';
-import type { EnergyCrisisPanel } from '@/components/EnergyCrisisPanel';
 import type { ETFFlowsPanel } from '@/components/ETFFlowsPanel';
 import type { MacroSignalsPanel } from '@/components/MacroSignalsPanel';
 import type { FearGreedPanel } from '@/components/FearGreedPanel';
@@ -92,34 +90,16 @@ import type { HormuzPanel } from '@/components/HormuzPanel';
 import type { StrategicPosturePanel } from '@/components/StrategicPosturePanel';
 import type { StrategicRiskPanel } from '@/components/StrategicRiskPanel';
 import type { GulfEconomiesPanel } from '@/components/GulfEconomiesPanel';
-import type { GroceryBasketPanel } from '@/components/GroceryBasketPanel';
-import type { BigMacPanel } from '@/components/BigMacPanel';
-import type { FuelPricesPanel } from '@/components/FuelPricesPanel';
 import type { FxPanel } from '@/components/FxPanel';
-import type { FaoFoodPriceIndexPanel } from '@/components/FaoFoodPriceIndexPanel';
-import type { OilInventoriesPanel } from '@/components/OilInventoriesPanel';
 import type { PipelineStatusPanel } from '@/components/PipelineStatusPanel';
-import type { InvestigationWarRoomPanel } from '@/components/InvestigationWarRoomPanel';
-import type { StorageFacilityMapPanel } from '@/components/StorageFacilityMapPanel';
-import type { FuelShortagePanel } from '@/components/FuelShortagePanel';
-import type { EnergyDisruptionsPanel } from '@/components/EnergyDisruptionsPanel';
-import type { EnergyRiskOverviewPanel } from '@/components/EnergyRiskOverviewPanel';
-import type { GridDisruptionClockPanel } from '@/components/GridDisruptionClockPanel';
-import type { ChokepointStripPanel } from '@/components/ChokepointStripPanel';
-import type { ClimateNewsPanel } from '@/components/ClimateNewsPanel';
-import type { ConsumerPricesPanel } from '@/components/ConsumerPricesPanel';
-import type { DefensePatentsPanel } from '@/components/DefensePatentsPanel';
 import type { MacroTilesPanel } from '@/components/MacroTilesPanel';
-import type { FSIPanel } from '@/components/FSIPanel';
 import type { NqPulsePanel } from '@/components/NqPulsePanel';
 import type { NqCatalystsPanel } from '@/components/NqCatalystsPanel';
 import type { YieldCurvePanel } from '@/components/YieldCurvePanel';
-import type { EarningsCalendarPanel } from '@/components/EarningsCalendarPanel';
 import type { MaterialEventsPanel } from '@/components/MaterialEventsPanel';
 import type { EconomicCalendarPanel } from '@/components/EconomicCalendarPanel';
 import type { CotPositioningPanel } from '@/components/CotPositioningPanel';
 import type { LiquidityShiftsPanel } from '@/components/LiquidityShiftsPanel';
-import type { NewsMarketCorrelationPanel } from '@/components/NewsMarketCorrelationPanel';
 import type { PositioningPanel } from '@/components/PositioningPanel';
 import type { GoldIntelligencePanel } from '@/components/GoldIntelligencePanel';
 import { isDesktopRuntime, waitForSidecarReady } from '@/services/runtime';
@@ -908,7 +888,7 @@ export class App {
     if (!forceAll) this.primeViewportNearCache();
 
     if (shouldPrime('service-status')) {
-      const panel = this.state.panels['service-status'] as ServiceStatusPanel | undefined;
+      const panel = this.state.panels['service-status'] as any | undefined;
       if (panel) primeTask('service-status', () => panel.fetchStatus());
     }
     if (shouldPrime('macro-signals')) {
@@ -932,7 +912,7 @@ export class App {
       if (panel) primeTask('stablecoins', () => panel.fetchData());
     }
     if (shouldPrime('energy-crisis')) {
-      const panel = this.state.panels['energy-crisis'] as EnergyCrisisPanel | undefined;
+      const panel = this.state.panels['energy-crisis'] as any | undefined;
       if (panel) primeTask('energy-crisis', () => panel.fetchData());
     }
     if (shouldPrime('telegram-intel')) {
@@ -946,15 +926,15 @@ export class App {
       if (panel) primeTask('gulf-economies', () => panel.fetchData());
     }
     if (shouldPrime('grocery-basket')) {
-      const panel = this.state.panels['grocery-basket'] as GroceryBasketPanel | undefined;
+      const panel = this.state.panels['grocery-basket'] as any | undefined;
       if (panel) primeTask('grocery-basket', () => panel.fetchData());
     }
     if (shouldPrime('bigmac')) {
-      const panel = this.state.panels['bigmac'] as BigMacPanel | undefined;
+      const panel = this.state.panels['bigmac'] as any | undefined;
       if (panel) primeTask('bigmac', () => panel.fetchData());
     }
     if (shouldPrime('fuel-prices')) {
-      const panel = this.state.panels['fuel-prices'] as FuelPricesPanel | undefined;
+      const panel = this.state.panels['fuel-prices'] as any | undefined;
       if (panel) primeTask('fuel-prices', () => panel.fetchData());
     }
     if (shouldPrime('fx')) {
@@ -962,11 +942,11 @@ export class App {
       if (panel) primeTask('fx', () => panel.fetchData());
     }
     if (shouldPrime('fao-food-price-index')) {
-      const panel = this.state.panels['fao-food-price-index'] as FaoFoodPriceIndexPanel | undefined;
+      const panel = this.state.panels['fao-food-price-index'] as any | undefined;
       if (panel) primeTask('fao-food-price-index', () => panel.fetchData());
     }
     if (shouldPrime('oil-inventories')) {
-      const panel = this.state.panels['oil-inventories'] as OilInventoriesPanel | undefined;
+      const panel = this.state.panels['oil-inventories'] as any | undefined;
       if (panel) primeTask('oil-inventories', () => panel.fetchData());
     }
     // Energy Atlas panels — each self-fetches via bootstrap cache + RPC fallback
@@ -981,27 +961,27 @@ export class App {
       if (panel) primeTask('pipeline-status', () => panel.fetchData());
     }
     if (shouldPrime('investigation-war-room')) {
-      const panel = this.state.panels['investigation-war-room'] as InvestigationWarRoomPanel | undefined;
+      const panel = this.state.panels['investigation-war-room'] as any | undefined;
       if (panel && !panel.hasStartedFetch()) primeTask('investigation-war-room', () => panel.fetchData());
     }
     if (shouldPrime('storage-facility-map')) {
-      const panel = this.state.panels['storage-facility-map'] as StorageFacilityMapPanel | undefined;
+      const panel = this.state.panels['storage-facility-map'] as any | undefined;
       if (panel) primeTask('storage-facility-map', () => panel.fetchData());
     }
     if (shouldPrime('fuel-shortages')) {
-      const panel = this.state.panels['fuel-shortages'] as FuelShortagePanel | undefined;
+      const panel = this.state.panels['fuel-shortages'] as any | undefined;
       if (panel) primeTask('fuel-shortages', () => panel.fetchData());
     }
     if (shouldPrime('energy-disruptions')) {
-      const panel = this.state.panels['energy-disruptions'] as EnergyDisruptionsPanel | undefined;
+      const panel = this.state.panels['energy-disruptions'] as any | undefined;
       if (panel) primeTask('energy-disruptions', () => panel.fetchData());
     }
     if (shouldPrime('energy-risk-overview')) {
-      const panel = this.state.panels['energy-risk-overview'] as EnergyRiskOverviewPanel | undefined;
+      const panel = this.state.panels['energy-risk-overview'] as any | undefined;
       if (panel) primeTask('energy-risk-overview', () => panel.fetchData());
     }
     if (shouldPrime('grid-disruption-clock')) {
-      const panel = this.state.panels['grid-disruption-clock'] as GridDisruptionClockPanel | undefined;
+      const panel = this.state.panels['grid-disruption-clock'] as any | undefined;
       if (panel) primeTask('grid-disruption-clock', () => panel.fetchData());
     }
     if (shouldPrime('chokepoint-strip')) {
@@ -1009,19 +989,19 @@ export class App {
       // ENERGY_PANELS but its constructor only calls showLoading() — fetchData()
       // never fires, so the panel sits at "Loading..." forever. Hard-learned in
       // PR #3386; tracked as skill panel-stuck-loading-means-missing-primetask.
-      const panel = this.state.panels['chokepoint-strip'] as ChokepointStripPanel | undefined;
+      const panel = this.state.panels['chokepoint-strip'] as any | undefined;
       if (panel) primeTask('chokepoint-strip', () => panel.fetchData());
     }
     if (shouldPrime('climate-news')) {
-      const panel = this.state.panels['climate-news'] as ClimateNewsPanel | undefined;
+      const panel = this.state.panels['climate-news'] as any | undefined;
       if (panel) primeTask('climate-news', () => panel.fetchData());
     }
     if (shouldPrime('consumer-prices')) {
-      const panel = this.state.panels['consumer-prices'] as ConsumerPricesPanel | undefined;
+      const panel = this.state.panels['consumer-prices'] as any | undefined;
       if (panel) primeTask('consumer-prices', () => panel.fetchData());
     }
     if (shouldPrime('defense-patents')) {
-      const panel = this.state.panels['defense-patents'] as DefensePatentsPanel | undefined;
+      const panel = this.state.panels['defense-patents'] as any | undefined;
       if (panel) primeTask('defense-patents', () => { panel.refresh(); return Promise.resolve(); });
     }
     if (shouldPrime('macro-tiles')) {
@@ -1029,7 +1009,7 @@ export class App {
       if (panel) primeTask('macro-tiles', () => panel.fetchData());
     }
     if (shouldPrime('fsi')) {
-      const panel = this.state.panels['fsi'] as FSIPanel | undefined;
+      const panel = this.state.panels['fsi'] as any | undefined;
       if (panel) primeTask('fsi', () => panel.fetchData());
     }
     if (shouldPrime('nq-pulse')) {
@@ -1045,7 +1025,7 @@ export class App {
       if (panel) primeTask('yield-curve', () => panel.fetchData());
     }
     if (shouldPrime('earnings-calendar')) {
-      const panel = this.state.panels['earnings-calendar'] as EarningsCalendarPanel | undefined;
+      const panel = this.state.panels['earnings-calendar'] as any | undefined;
       if (panel) primeTask('earnings-calendar', () => panel.fetchData());
     }
     if (shouldPrime('material-events')) {
@@ -1079,7 +1059,7 @@ export class App {
       primeTask('marketBreadth', () => this.dataLoader.loadMarketBreadth());
     }
     if (shouldPrime('news-market-correlation')) {
-      const panel = this.state.panels['news-market-correlation'] as NewsMarketCorrelationPanel | undefined;
+      const panel = this.state.panels['news-market-correlation'] as any | undefined;
       if (panel) primeTask('news-market-correlation', () => panel.fetchData());
     }
     if (shouldPrimeAny(['markets', 'heatmap', 'commodities', 'crypto', 'energy-complex'])) {
@@ -4524,7 +4504,7 @@ export class App {
     // Panel-level refreshes (moved from panel constructors into scheduler for hidden-tab awareness + jitter)
     this.refreshScheduler.scheduleRefresh(
       'service-status',
-      (signal) => (this.state.panels['service-status'] as ServiceStatusPanel).fetchStatus(signal),
+      (signal) => (this.state.panels['service-status'] as any).fetchStatus(signal),
       REFRESH_INTERVALS.serviceStatus,
       () => this.isPanelNearViewport('service-status')
     );
@@ -4536,7 +4516,7 @@ export class App {
     );
     this.refreshScheduler.scheduleRefresh(
       'energy-crisis',
-      () => (this.state.panels['energy-crisis'] as EnergyCrisisPanel).fetchData(),
+      () => (this.state.panels['energy-crisis'] as any).fetchData(),
       REFRESH_INTERVALS.energyCrisis,
       () => this.isPanelNearViewport('energy-crisis')
     );
@@ -4554,7 +4534,7 @@ export class App {
     );
     this.refreshScheduler.scheduleRefresh(
       'defense-patents',
-      () => { (this.state.panels['defense-patents'] as DefensePatentsPanel).refresh(); return Promise.resolve(); },
+      () => { (this.state.panels['defense-patents'] as any).refresh(); return Promise.resolve(); },
       REFRESH_INTERVALS.defensePatents,
       () => this.isPanelNearViewport('defense-patents')
     );
@@ -4643,21 +4623,21 @@ export class App {
 
     this.refreshScheduler.scheduleRefresh(
       'grocery-basket',
-      () => (this.state.panels['grocery-basket'] as GroceryBasketPanel).fetchData(),
+      () => (this.state.panels['grocery-basket'] as any).fetchData(),
       REFRESH_INTERVALS.groceryBasket,
       () => this.isPanelNearViewport('grocery-basket')
     );
 
     this.refreshScheduler.scheduleRefresh(
       'bigmac',
-      () => (this.state.panels['bigmac'] as BigMacPanel).fetchData(),
+      () => (this.state.panels['bigmac'] as any).fetchData(),
       REFRESH_INTERVALS.groceryBasket,
       () => this.isPanelNearViewport('bigmac')
     );
 
     this.refreshScheduler.scheduleRefresh(
       'fuel-prices',
-      () => (this.state.panels['fuel-prices'] as FuelPricesPanel).fetchData(),
+      () => (this.state.panels['fuel-prices'] as any).fetchData(),
       REFRESH_INTERVALS.fuelPrices,
       () => this.isPanelNearViewport('fuel-prices')
     );
@@ -4671,14 +4651,14 @@ export class App {
 
     this.refreshScheduler.scheduleRefresh(
       'fao-food-price-index',
-      () => (this.state.panels['fao-food-price-index'] as FaoFoodPriceIndexPanel).fetchData(),
+      () => (this.state.panels['fao-food-price-index'] as any).fetchData(),
       REFRESH_INTERVALS.faoFoodPriceIndex,
       () => this.isPanelNearViewport('fao-food-price-index')
     );
 
     this.refreshScheduler.scheduleRefresh(
       'oil-inventories',
-      () => (this.state.panels['oil-inventories'] as OilInventoriesPanel).fetchData(),
+      () => (this.state.panels['oil-inventories'] as any).fetchData(),
       REFRESH_INTERVALS.oilInventories,
       () => this.isPanelNearViewport('oil-inventories')
     );
@@ -4692,56 +4672,56 @@ export class App {
 
     this.refreshScheduler.scheduleRefresh(
       'investigation-war-room',
-      () => (this.state.panels['investigation-war-room'] as InvestigationWarRoomPanel).fetchData(),
+      () => (this.state.panels['investigation-war-room'] as any).fetchData(),
       5 * 60 * 1000,
       () => this.isPanelNearViewport('investigation-war-room')
     );
 
     this.refreshScheduler.scheduleRefresh(
       'storage-facility-map',
-      () => (this.state.panels['storage-facility-map'] as StorageFacilityMapPanel).fetchData(),
+      () => (this.state.panels['storage-facility-map'] as any).fetchData(),
       REFRESH_INTERVALS.storageFacilityMap,
       () => this.isPanelNearViewport('storage-facility-map')
     );
 
     this.refreshScheduler.scheduleRefresh(
       'fuel-shortages',
-      () => (this.state.panels['fuel-shortages'] as FuelShortagePanel).fetchData(),
+      () => (this.state.panels['fuel-shortages'] as any).fetchData(),
       REFRESH_INTERVALS.fuelShortages,
       () => this.isPanelNearViewport('fuel-shortages')
     );
 
     this.refreshScheduler.scheduleRefresh(
       'energy-disruptions',
-      () => (this.state.panels['energy-disruptions'] as EnergyDisruptionsPanel).fetchData(),
+      () => (this.state.panels['energy-disruptions'] as any).fetchData(),
       REFRESH_INTERVALS.energyDisruptions,
       () => this.isPanelNearViewport('energy-disruptions')
     );
 
     this.refreshScheduler.scheduleRefresh(
       'energy-risk-overview',
-      () => (this.state.panels['energy-risk-overview'] as EnergyRiskOverviewPanel).fetchData(),
+      () => (this.state.panels['energy-risk-overview'] as any).fetchData(),
       REFRESH_INTERVALS.energyRiskOverview,
       () => this.isPanelNearViewport('energy-risk-overview')
     );
 
     this.refreshScheduler.scheduleRefresh(
       'grid-disruption-clock',
-      () => (this.state.panels['grid-disruption-clock'] as GridDisruptionClockPanel).fetchData(),
+      () => (this.state.panels['grid-disruption-clock'] as any).fetchData(),
       REFRESH_INTERVALS.gridDisruptionClock,
       () => this.isPanelNearViewport('grid-disruption-clock'),
     );
 
     this.refreshScheduler.scheduleRefresh(
       'chokepoint-strip',
-      () => (this.state.panels['chokepoint-strip'] as ChokepointStripPanel).fetchData(),
+      () => (this.state.panels['chokepoint-strip'] as any).fetchData(),
       REFRESH_INTERVALS.chokepointStrip,
       () => this.isPanelNearViewport('chokepoint-strip')
     );
 
     this.refreshScheduler.scheduleRefresh(
       'climate-news',
-      () => (this.state.panels['climate-news'] as ClimateNewsPanel).fetchData(),
+      () => (this.state.panels['climate-news'] as any).fetchData(),
       REFRESH_INTERVALS.climateNews,
       () => this.isPanelNearViewport('climate-news')
     );
@@ -4754,7 +4734,7 @@ export class App {
     );
     this.refreshScheduler.scheduleRefresh(
       'fsi',
-      () => (this.state.panels['fsi'] as FSIPanel).fetchData(),
+      () => (this.state.panels['fsi'] as any).fetchData(),
       REFRESH_INTERVALS.fsi,
       () => this.isPanelNearViewport('fsi')
     );
@@ -4778,7 +4758,7 @@ export class App {
     );
     this.refreshScheduler.scheduleRefresh(
       'earnings-calendar',
-      () => (this.state.panels['earnings-calendar'] as EarningsCalendarPanel).fetchData(),
+      () => (this.state.panels['earnings-calendar'] as any).fetchData(),
       REFRESH_INTERVALS.earningsCalendar,
       () => this.isPanelNearViewport('earnings-calendar')
     );
@@ -4820,7 +4800,7 @@ export class App {
     );
     this.refreshScheduler.scheduleRefresh(
       'news-market-correlation',
-      () => (this.state.panels['news-market-correlation'] as NewsMarketCorrelationPanel).fetchData(),
+      () => (this.state.panels['news-market-correlation'] as any).fetchData(),
       REFRESH_INTERVALS.newsMarketCorrelation,
       () => this.isPanelNearViewport('news-market-correlation')
     );

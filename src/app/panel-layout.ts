@@ -35,7 +35,7 @@ import type { TheaterPostureSummary } from '@/services/military-surge';
 import type { NewsPanel } from '@/components/NewsPanel';
 import type { AviationCommandBar } from '@/components/AviationCommandBar';
 import { MobilePanelNav } from '@/components/MobilePanelNav';
-import { AnalystFloatingHud, type AnalystPanelHandle } from '@/components/AnalystFloatingHud';
+// AnalystFloatingHud removed (finance-only build)
 import { debounce, loadFromStorage, saveToStorage } from '@/utils';
 import { escapeHtml } from '@/utils/sanitize';
 import { renderExpandIconSvg } from '@/utils/ui-icons';
@@ -54,7 +54,6 @@ import {
   VARIANT_DEFAULTS,
   isPanelInVariantDefaults,
   getEffectivePanelConfig,
-  isPanelEntitled,
   countAvailableHiddenPanels,
   enforceFreePanelLimit,
 } from '@/config';
@@ -67,14 +66,14 @@ import { NQ_PULSE_DISCLOSURE } from '@/config/nq-context';
 import { t } from '@/services/i18n';
 import { getPanelDisplayName } from '@/services/panel-display-name';
 import { getCurrentTheme } from '@/utils';
-import { trackCriticalBannerAction, trackCheckoutSuccess, trackCheckoutFailed, trackGateHit, trackMapViewChange, trackLayoutCustomized, replayPendingCheckoutSuccess, replayPendingProFunnelEvents, replayPendingConversionEvents, replayPendingMissionReturn, bucketAnalystTier, type AnalystEntrySurface } from '@/services/analytics';
+import { trackCriticalBannerAction, trackCheckoutSuccess, trackCheckoutFailed, trackGateHit, trackLayoutCustomized, replayPendingCheckoutSuccess, replayPendingProFunnelEvents, replayPendingConversionEvents, replayPendingMissionReturn, type AnalystEntrySurface } from '@/services/analytics';
 import { ProPreviewSection } from '@/components/ProPreviewSection';
 import { syncPanelPreview } from '@/services/mission-preview-registry';
 import { loadStoredMissionPreset } from '@/services/mission-presets';
 import { peekPendingMissionAttribution } from '@/services/analytics';
 import { getStoredMapModePreference } from '@/services/map-mode-preference';
 import { loadWidgets, saveWidget, isProUser, isProTierResolved, subscribeWidgetAccess } from '@/services/widget-store';
-import { LAYER_REGISTRY, getAllowedLayerKeys, sanitizeLockedLayers, shouldSanitizeLockedLayers, type MapVariant } from '@/config/map-layer-definitions';
+import { LAYER_REGISTRY, sanitizeLockedLayers, shouldSanitizeLockedLayers } from '@/config/map-layer-definitions';
 import type { CustomWidgetSpec } from '@/services/widget-store';
 import {
   panelGateStateChanged,
@@ -163,11 +162,11 @@ import {
   type PanelLayoutSnapshot,
 } from '@/services/panel-layout-actions';
 import { showToast } from '@/utils';
-import { loadMcpPanels, saveMcpPanel } from '@/services/mcp-store';
+import { saveMcpPanel } from '@/services/mcp-store';
 import type { McpPanelSpec } from '@/services/mcp-store';
 import { getAuthState, subscribeAuthState } from '@/services/auth-state';
 import type { AuthSession } from '@/services/auth-state';
-import { PanelGateReason, getPanelGateReason, hasPremiumAccess, readPremiumAccessGrant, resolveBillingAwareGateReason, resolveGateAction } from '@/services/panel-gating';
+import { PanelGateReason, getPanelGateReason, hasPremiumAccess, resolveBillingAwareGateReason, resolveGateAction } from '@/services/panel-gating';
 import { evaluateTabCap, exportLockToGateReason } from '@/services/gates/export';
 import { primeExportGateActivation } from '@/services/gates/export-resolver';
 import type { TabCapVerdict } from '@/services/gates/export-resolver';
@@ -188,10 +187,6 @@ import { observePanelGridColumns } from '@/utils/panel-grid';
 import { registerSettingsExportFlush } from '@/utils/settings-persistence';
 import { measure, mutate } from '@/utils/layout-batch';
 import { applyPanelFontScale } from '@/services/font-scale-settings';
-import {
-  hydrateGeoHubPanelFromClusters,
-  hydrateTechHubPanelFromClusters,
-} from '@/app/hub-activity-hydration';
 import { movePanelToKeyboardZone } from '@/app/panel-keyboard-reorder';
 import { isCatalogPanelLive, waitUntilPanelLive } from '@/app/panel-enablement';
 import {
@@ -528,7 +523,7 @@ export class PanelLayoutManager implements AppModule {
   private addPanelBlockBtn: HTMLButtonElement | null = null;
   private addPanelLabelEl: HTMLSpanElement | null = null;
   private mobilePanelNav: MobilePanelNav | null = null;
-  private analystFloatingHud: AnalystFloatingHud | null = null;
+  private analystFloatingHud: { destroy(): void; close(reason?: string): void; open(opts?: unknown): Promise<boolean>; refresh(): void; getDockedHomeMarker(): HTMLElement | null } | null = null;
   private boundOpenAnalystHandler: ((e: Event) => void) | null = null;
   private boundRevealPanelHandler: ((e: Event) => void) | null = null;
   private mobileMapCollapseBtn: HTMLButtonElement | null = null;
@@ -894,120 +889,9 @@ export class PanelLayoutManager implements AppModule {
     window.setTimeout(() => this.revealAnalystPanel(attemptsLeft - 1, surface), 80);
   }
 
-  private async ensureAnalystPanelInstance(): Promise<AnalystPanelHandle | null> {
-    if (this.ctx.isDestroyed) return null;
-    const key = 'chat-analyst';
-    const existing = this.ctx.panels[key];
-    if (existing) return existing as unknown as AnalystPanelHandle;
-
-    const deferred = this.deferredPanelMounts.get(key);
-    if (deferred) {
-      if (deferred.failed) {
-        deferred.failed = false;
-        deferred.retryAttempts = 0;
-      }
-      this.mountDeferredPanel(key);
-      if (deferred.loading) {
-        await deferred.loading;
-      }
-      if (this.ctx.panels[key]) {
-        return this.ctx.panels[key] as unknown as AnalystPanelHandle;
-      }
-      // Keep deferred mount recovery single-path so deferred.placeholder is never stranded.
-      return null;
-    }
-
-    const loaded = await this.loadRegisteredPanel(key);
-    if (loaded) {
-      const grid = this.getPanelMountGrid(key);
-      if (grid && !loaded.getElement().parentNode) {
-        if (this.mountPanelElement(grid, key, loaded)) {
-          this.afterPanelMounted(key, loaded);
-        }
-      }
-      return loaded as unknown as AnalystPanelHandle;
-    }
-    return null;
-  }
 
   private setupAnalystFloatingHud(): void {
-    if (this.ctx.isDestroyed || typeof document === 'undefined' || SITE_VARIANT === 'finance') return;
-    this.analystFloatingHud?.destroy();
-    if (this.boundOpenAnalystHandler) {
-      window.removeEventListener('wm:open-analyst', this.boundOpenAnalystHandler);
-      this.boundOpenAnalystHandler = null;
-    }
-
-    const hud = new AnalystFloatingHud({
-      getVariant: () => SITE_VARIANT,
-      isPro: () => hasPremiumAccess(getAuthState()),
-      getTier: () => {
-        const auth = getAuthState();
-        const entitlement = getEntitlementState();
-        return bucketAnalystTier({
-          planKey: isEntitlementActive(entitlement, Date.now()) ? (entitlement?.planKey ?? null) : null,
-          accessGrant: readPremiumAccessGrant(auth),
-          hasUser: Boolean(auth.user),
-        });
-      },
-      resolvePanel: () => this.ensureAnalystPanelInstance(),
-      onBeforeOpen: () => {
-        const mapSection = document.getElementById('mapSection');
-        if (mapSection?.classList.contains('live-news-fullscreen')) {
-          document.getElementById('mapFullscreenBtn')?.click();
-        }
-        // Exit any other fullscreen panel (Live News / Live Webcams) so the floating window is never hidden behind it.
-        document.querySelectorAll<HTMLElement>('.panel.live-news-fullscreen').forEach((fsPanel) => {
-          const fsBtn = fsPanel.querySelector<HTMLButtonElement>(
-            '.live-news-fullscreen-btn, .webcam-fullscreen-btn, [data-action="fullscreen"]',
-          );
-          if (fsBtn) {
-            fsBtn.click();
-          } else {
-            fsPanel.classList.remove('live-news-fullscreen');
-            document.body.classList.remove('live-news-fullscreen-active');
-          }
-        });
-      },
-      onAfterRestore: (panelEl) => {
-        const enabled = Boolean(this.ctx.panelSettings['chat-analyst']?.enabled);
-        this.ctx.panels['chat-analyst']?.toggle(enabled);
-        this.mobilePanelNav?.applyToNewPanel(panelEl);
-      },
-    });
-    this.analystFloatingHud = hud;
-
-    const panelsGrid = this.ctx.container.querySelector('#panelsGrid');
-    const header = this.ctx.container.querySelector('.header');
-    if (panelsGrid) {
-      // Mount directly below #mapSection on phones so the live map and first-visit
-      // mobile mission sheet keep their exact vertical geometry without overlap.
-      panelsGrid.insertAdjacentElement('beforebegin', hud.getMobileStripElement());
-    } else if (header) {
-      header.insertAdjacentElement('afterend', hud.getMobileStripElement());
-    }
-    this.ctx.container.append(
-      hud.getDockElement(),
-      hud.getBackdropElement(),
-      hud.getWindowElement(),
-    );
-
-    this.boundOpenAnalystHandler = (event: Event) => {
-      event.preventDefault();
-      const detail = (event as CustomEvent<{
-        surface?: AnalystEntrySurface;
-        signal?: AbortSignal;
-        presentation?: Promise<boolean>;
-      }>).detail;
-      const surface: AnalystEntrySurface = detail?.surface ?? 'command-palette';
-      const presentation = this.analystFloatingHud
-        ? this.analystFloatingHud.open({ surface, angle: 'open', signal: detail?.signal })
-        : Promise.resolve(false);
-      if (detail) {
-        detail.presentation = presentation;
-      }
-    };
-    window.addEventListener('wm:open-analyst', this.boundOpenAnalystHandler);
+    // Removed in finance-only build
   }
 
   private async reconcileCheckoutReturnFocus(): Promise<void> {
@@ -3914,10 +3798,6 @@ export class PanelLayoutManager implements AppModule {
 
     this.lazyDefaultPanel('heatmap', () => import('@/components/MarketPanel'), 'HeatmapPanel');
     this.lazyDefaultPanel('markets', () => import('@/components/MarketPanel'), 'MarketPanel');
-    this.lazyDefaultPanel('stock-analysis', () => import('@/components/StockAnalysisPanel'), 'StockAnalysisPanel');
-    this.lazyDefaultPanel('stock-backtest', () => import('@/components/StockBacktestPanel'), 'StockBacktestPanel');
-    // Web premium gating for stock-analysis and stock-backtest is handled
-    // reactively by updatePanelGating() via auth state subscription.
 
     this.lazyImportedPanel('monitors', () => import('@/components/MonitorPanel'), 'MonitorPanel', (MonitorPanel) => {
       const monitorPanel = new MonitorPanel(this.ctx.monitors);
@@ -3929,99 +3809,20 @@ export class PanelLayoutManager implements AppModule {
       return monitorPanel;
     });
 
-    // Latest Brief — reads /api/latest-brief and opens the hosted
-    // magazine on click. Self-fetching (no data-loader integration);
-    // PRO gating handled by the base Panel class via premium: 'locked'.
-    this.lazyDefaultPanel('latest-brief', () => import('@/components/LatestBriefPanel'), 'LatestBriefPanel');
-
     this.lazyDefaultPanel('commodities', () => import('@/components/MarketPanel'), 'CommoditiesPanel');
     this.lazyDefaultPanel('energy-complex', () => import('@/components/EnergyComplexPanel'), 'EnergyComplexPanel');
-    this.lazyDefaultPanel('grid-disruption-clock', () => import('@/components/GridDisruptionClockPanel'), 'GridDisruptionClockPanel');
-    this.lazyDefaultPanel('oil-inventories', () => import('@/components/OilInventoriesPanel'), 'OilInventoriesPanel');
-    this.lazyDefaultPanel('energy-crisis', () => import('@/components/EnergyCrisisPanel'), 'EnergyCrisisPanel');
-    this.lazyDefaultPanel('chokepoint-strip', () => import('@/components/ChokepointStripPanel'), 'ChokepointStripPanel');
     this.lazyPanel('pipeline-status', () =>
       this.importPanel('pipeline-status', () => import('@/components/PipelineStatusPanel'), 'PipelineStatusPanel', (PipelineStatusPanel) => new PipelineStatusPanel()),
     );
-    this.lazyPanel('storage-facility-map', () =>
-      this.importPanel('storage-facility-map', () => import('@/components/StorageFacilityMapPanel'), 'StorageFacilityMapPanel', (StorageFacilityMapPanel) => new StorageFacilityMapPanel()),
-    );
-    this.lazyPanel(INVESTIGATION_WAR_ROOM_PANEL_KEY, () =>
-      this.importPanel(
-        INVESTIGATION_WAR_ROOM_PANEL_KEY,
-        () => import('@/components/InvestigationWarRoomPanel'),
-        'InvestigationWarRoomPanel',
-        (InvestigationWarRoomPanel) => new InvestigationWarRoomPanel({
-          getActiveTabId: () => this.getActiveTabId(),
-          onRequestSignIn: () => this.ctx.authModal?.open(),
-          onExitTransient: () => this.exitInvestigationOverlay(),
-          onInvestigationLoaded: (record) => {
-            if (this.ctx.activeInvestigationOverlayId && record?.investigationId) {
-              if (this.ctx.activeInvestigationOverlayId !== record.investigationId) {
-                this.ctx.activeInvestigationOverlayId = record.investigationId;
-                this.callbacks.syncUrlStateNow?.();
-              }
-            }
-            if (this.ctx.activeInvestigationOverlayId) {
-              if (record?.countryIso2) {
-                // Transient read-only scope narrowing for system investigations;
-                // bypasses hasTabFocus() and never persists to PanelTab.scope.
-                restoreActiveScope({
-                  countries: [record.countryIso2],
-                  includeNeighbours: false,
-                });
-              } else {
-                restoreActiveScope(this.investigationOverlaySnapshot?.scope ?? null);
-              }
-            }
-          },
-        }),
-      ),
-    );
-    this.lazyPanel('fuel-shortages', () =>
-      this.importPanel('fuel-shortages', () => import('@/components/FuelShortagePanel'), 'FuelShortagePanel', (FuelShortagePanel) => new FuelShortagePanel()),
-    );
-    this.lazyPanel('energy-disruptions', () =>
-      this.importPanel('energy-disruptions', () => import('@/components/EnergyDisruptionsPanel'), 'EnergyDisruptionsPanel', (EnergyDisruptionsPanel) => new EnergyDisruptionsPanel()),
-    );
-    this.lazyPanel('energy-risk-overview', () =>
-      this.importPanel('energy-risk-overview', () => import('@/components/EnergyRiskOverviewPanel'), 'EnergyRiskOverviewPanel', (EnergyRiskOverviewPanel) => new EnergyRiskOverviewPanel()),
-    );
     this.lazyDefaultPanel('polymarket', () => import('@/components/PredictionPanel'), 'PredictionPanel');
-
-    this.createNewsPanel('gov', 'panels.gov');
-    this.createNewsPanel('intel', 'panels.intel');
 
     this.lazyDefaultPanel('crypto', () => import('@/components/MarketPanel'), 'CryptoPanel');
     this.lazyDefaultPanel('crypto-heatmap', () => import('@/components/MarketPanel'), 'CryptoHeatmapPanel');
     this.lazyDefaultPanel('defi-tokens', () => import('@/components/MarketPanel'), 'DefiTokensPanel');
     this.lazyDefaultPanel('ai-tokens', () => import('@/components/MarketPanel'), 'AiTokensPanel');
     this.lazyDefaultPanel('other-tokens', () => import('@/components/MarketPanel'), 'OtherTokensPanel');
-    this.createNewsPanel('middleeast', 'panels.middleeast');
-    this.createNewsPanel('layoffs', 'panels.layoffs');
-    this.createNewsPanel('ai', 'panels.ai');
-    this.createNewsPanel('startups', 'panels.startups');
-    this.createNewsPanel('vcblogs', 'panels.vcblogs');
-    this.createNewsPanel('regionalStartups', 'panels.regionalStartups');
-    this.createNewsPanel('unicorns', 'panels.unicorns');
-    this.createNewsPanel('accelerators', 'panels.accelerators');
-    this.createNewsPanel('funding', 'panels.funding');
-    this.createNewsPanel('producthunt', 'panels.producthunt');
-    this.createNewsPanel('security', 'panels.security');
-    this.createNewsPanel('policy', 'panels.policy');
-    this.createNewsPanel('hardware', 'panels.hardware');
-    this.createNewsPanel('cloud', 'panels.cloud');
-    this.createNewsPanel('dev', 'panels.dev');
-    this.createNewsPanel('github', 'panels.github');
     this.createNewsPanel('ipo', 'panels.ipo');
-    this.createNewsPanel('thinktanks', 'panels.thinktanks');
-    this.createNewsPanel('science', 'panels.science');
     this.lazyDefaultPanel('economic', () => import('@/components/EconomicPanel'), 'EconomicPanel');
-    this.lazyDefaultPanel('global-procurement', () => import('@/components/GlobalProcurementPanel'), 'GlobalProcurementPanel');
-    this.lazyDefaultPanel('consumer-prices', () => import('@/components/ConsumerPricesPanel'), 'ConsumerPricesPanel');
-
-    this.lazyDefaultPanel('trade-policy', () => import('@/components/TradePolicyPanel'), 'TradePolicyPanel');
-    this.lazyDefaultPanel('sanctions-pressure', () => import('@/components/SanctionsPressurePanel'), 'SanctionsPressurePanel');
     this.lazyImportedPanel('supply-chain', () => import('@/components/SupplyChainPanel'), 'SupplyChainPanel', (SupplyChainPanel) => {
       const supplyChainPanel = new SupplyChainPanel();
       supplyChainPanel.setOnScenarioActivate((id, result) => {
@@ -4051,23 +3852,6 @@ export class PanelLayoutManager implements AppModule {
       'ChinaActivityNowcastPanel',
     );
 
-    this.createNewsPanel('africa', 'panels.africa');
-    this.createNewsPanel('latam', 'panels.latam');
-    this.createNewsPanel('asia', 'panels.asia');
-    this.createNewsPanel('energy', 'panels.energy');
-
-    // Iterate CANONICAL_FEEDS (union of all variants), not just the active
-    // variant's FEEDS preset — so a news panel the user customized in from
-    // another variant (e.g. Finance `forex` added to a `full` session) still
-    // gets a NewsPanel created. The panelSettings gate inside
-    // newsPanelKeyForCategory ensures only panels the user actually has an entry
-    // for are instantiated.
-    //
-    // Every registration above has already run, so `isPanelKeyClaimed` is the
-    // live answer to "does a data panel already own this feed-category key?" —
-    // the fact the collision remap is derived from, instead of the hardcoded
-    // `markets`/`crypto`/`economic` set that silently omitted `commodities`
-    // (#5871). See src/app/news-panel-keys.ts.
     const newsPanelKeyLookups = newsPanelKeyLookupsFor({
       canonicalFeeds: CANONICAL_FEEDS,
       panels: this.ctx.panels,
@@ -4085,33 +3869,6 @@ export class PanelLayoutManager implements AppModule {
       this.createNewsPanelWithLabel(panelKey, label, tooltip, key);
     }
 
-    this.lazyDefaultPanel('gdelt-intel', () => import('@/components/GdeltIntelPanel'), 'GdeltIntelPanel');
-
-    this.lazyPanel('deduction', () =>
-      this.importPanel(
-        'deduction',
-        () => import('@/components/DeductionPanel'),
-        'DeductionPanel',
-        (DeductionPanel) => new DeductionPanel(() => this.ctx.allNews),
-      ),
-    );
-    this.lazyPanel('media-perspective', () =>
-      this.importPanel(
-        'media-perspective',
-        () => import('@/components/MediaPerspectivePanel'),
-        'MediaPerspectivePanel',
-        (MediaPerspectivePanel) => new MediaPerspectivePanel(),
-      ),
-    );
-    this.lazyPanel('regional-intelligence', () =>
-      this.importPanel(
-        'regional-intelligence',
-        () => import('@/components/RegionalIntelligenceBoard'),
-        'RegionalIntelligenceBoard',
-        (RegionalIntelligenceBoard) => new RegionalIntelligenceBoard(),
-      ),
-    );
-
     this.lazyImportedPanel('cii', () => import('@/components/CIIPanel'), 'CIIPanel', (CIIPanel) => {
       const ciiPanel = new CIIPanel();
       ciiPanel.setShareStoryHandler((code, name) => {
@@ -4122,12 +3879,6 @@ export class PanelLayoutManager implements AppModule {
       });
       return ciiPanel;
     });
-
-    this.lazyDefaultPanel('cascade', () => import('@/components/CascadePanel'), 'CascadePanel');
-    this.lazyDefaultPanel('satellite-fires', () => import('@/components/SatelliteFiresPanel'), 'SatelliteFiresPanel');
-
-    this.lazyDefaultPanel('defense-patents', () => import('@/components/DefensePatentsPanel'), 'DefensePatentsPanel');
-    this.lazyDefaultPanel('toronto-safety', () => import('@/components/TorontoSafetyPanel'), 'TorontoSafetyPanel');
 
     // Correlation engine panels
     this.lazyImportedPanel('military-correlation', () => import('@/components/MilitaryCorrelationPanel'), 'MilitaryCorrelationPanel', (MilitaryCorrelationPanel) => {
@@ -4143,11 +3894,6 @@ export class PanelLayoutManager implements AppModule {
     this.lazyImportedPanel('economic-correlation', () => import('@/components/EconomicCorrelationPanel'), 'EconomicCorrelationPanel', (EconomicCorrelationPanel) => {
       const p = new EconomicCorrelationPanel();
       p.setMapNavigateHandler((lat, lon) => { this.ctx.map?.setCenter(lat, lon, 4); });
-      return p;
-    });
-    this.lazyImportedPanel('disaster-correlation', () => import('@/components/DisasterCorrelationPanel'), 'DisasterCorrelationPanel', (DisasterCorrelationPanel) => {
-      const p = new DisasterCorrelationPanel();
-      p.setMapNavigateHandler((lat, lon) => { this.ctx.map?.setCenter(lat, lon, 5); });
       return p;
     });
 
@@ -4167,24 +3913,6 @@ export class PanelLayoutManager implements AppModule {
       return strategicPosturePanel;
     });
 
-    this.lazyImportedPanel('ucdp-events', () => import('@/components/UcdpEventsPanel'), 'UcdpEventsPanel', (UcdpEventsPanel) => {
-      const ucdpEventsPanel = new UcdpEventsPanel();
-      ucdpEventsPanel.setEventClickHandler((lat, lon) => {
-        this.ctx.map?.setCenter(lat, lon, 5);
-      });
-      return ucdpEventsPanel;
-    });
-
-    this.lazyDefaultPanel('disease-outbreaks', () => import('@/components/DiseaseOutbreaksPanel'), 'DiseaseOutbreaksPanel');
-    this.lazyDefaultPanel('social-velocity', () => import('@/components/SocialVelocityPanel'), 'SocialVelocityPanel');
-    this.lazyDefaultPanel('wsb-ticker-scanner', () => import('@/components/WsbTickerScannerPanel'), 'WsbTickerScannerPanel');
-
-    this.lazyImportedPanel('displacement', () => import('@/components/DisplacementPanel'), 'DisplacementPanel', (DisplacementPanel) => {
-      const p = new DisplacementPanel();
-      p.setCountryClickHandler((lat: number, lon: number) => { this.ctx.map?.setCenter(lat, lon, 4); });
-      return p;
-    });
-
     this.lazyImportedPanel('ukmto-incidents', () => import('@/components/UkmtoIncidentsPanel'), 'UkmtoIncidentsPanel', (UkmtoIncidentsPanel) => {
       const panel = new UkmtoIncidentsPanel();
       panel.setLocationClickHandler((lat: number, lon: number) => {
@@ -4194,138 +3922,7 @@ export class PanelLayoutManager implements AppModule {
       return panel;
     });
 
-    this.lazyImportedPanel('reservoir-levels', () => import('@/components/ReservoirLevelsPanel'), 'ReservoirLevelsPanel', (ReservoirLevelsPanel) => {
-      const panel = new ReservoirLevelsPanel();
-      panel.setSelectHandler((reservoir) => {
-        const map = this.ctx.map;
-        if (!map) return;
-        if (this.ctx.isMobile) this.revealMobileMap();
-        if (!this.ctx.mapLayers.reservoirLevels && getAllowedLayerKeys(SITE_VARIANT as MapVariant).has('reservoirLevels')) {
-          map.enableLayer('reservoirLevels');
-          this.ctx.mapLayers.reservoirLevels = true;
-          saveToStorage(STORAGE_KEYS.mapLayers, this.ctx.mapLayers);
-        }
-        map.openReservoir(reservoir);
-      });
-      return panel;
-    });
-
-    this.lazyImportedPanel('climate', () => import('@/components/ClimateAnomalyPanel'), 'ClimateAnomalyPanel', (ClimateAnomalyPanel) => {
-      const p = new ClimateAnomalyPanel();
-      p.setZoneClickHandler((lat: number, lon: number) => { this.ctx.map?.setCenter(lat, lon, 4); });
-      return p;
-    });
-
-    this.lazyDefaultPanel('population-exposure', () => import('@/components/PopulationExposurePanel'), 'PopulationExposurePanel');
-
-    this.lazyImportedPanel('security-advisories', () => import('@/components/SecurityAdvisoriesPanel'), 'SecurityAdvisoriesPanel', (SecurityAdvisoriesPanel) => {
-      const p = new SecurityAdvisoriesPanel();
-      p.setRefreshHandler(() => { void this.callbacks.loadSecurityAdvisories?.(); });
-      return p;
-    });
-
-    this.lazyImportedPanel('radiation-watch', () => import('@/components/RadiationWatchPanel'), 'RadiationWatchPanel', (RadiationWatchPanel) => {
-      const p = new RadiationWatchPanel();
-      p.setLocationClickHandler((lat: number, lon: number) => { this.ctx.map?.setCenter(lat, lon, 4); });
-      return p;
-    });
-
-    this.lazyImportedPanel('thermal-escalation', () => import('@/components/ThermalEscalationPanel'), 'ThermalEscalationPanel', (ThermalEscalationPanel) => {
-      const p = new ThermalEscalationPanel();
-      p.setLocationClickHandler((lat: number, lon: number) => { this.ctx.map?.setCenter(lat, lon, 4); });
-      return p;
-    });
-
-    const _lockPanels = this.ctx.isDesktopApp && !hasPremiumAccess();
-
-    this.lazyDefaultPanel('daily-market-brief', () => import('@/components/DailyMarketBriefPanel'), 'DailyMarketBriefPanel');
-
-    this.lazyDefaultPanel('market-implications', () => import('@/components/MarketImplicationsPanel'), 'MarketImplicationsPanel');
-    // Gating for daily-market-brief, market-implications, and chat-analyst is handled
-    // reactively by updatePanelGating() via auth state subscription (all in WEB_PREMIUM_PANELS).
-
-    this.lazyImportedPanel('chat-analyst', () => import('@/components/ChatAnalystPanel'), 'ChatAnalystPanel', (ChatAnalystPanel) => {
-      // agent-bus-applier (and its zod-backed shared/agent-bus-actions schemas, ~69KB)
-      // is only reachable through this lazy panel's action handler. Start loading it
-      // here so it stays off the eager main entry, but do not make plain chat depend
-      // on the optional dashboard-control chunk being available.
-      const panel = new ChatAnalystPanel();
-      void import('@/app/agent-bus-applier')
-        .then(({ applyAnalystActionWithUndo }) => {
-          panel.setDashboardActionHandler((action) => applyAnalystActionWithUndo(this.ctx, action, {
-            getPanelConfig: (panelId) => getEffectivePanelConfig(panelId, SITE_VARIANT),
-            isPanelAllowed: (panelId, config) => isPanelEntitled(panelId, config, hasPremiumAccess(getAuthState())),
-            hasPremiumAccess: () => hasPremiumAccess(getAuthState()),
-            applyViewChange: (viewAction) => {
-              if (viewAction.view) trackMapViewChange(viewAction.view);
-              this.callbacks.syncUrlStateNow?.();
-            },
-            applyLayerChange: this.callbacks.applyMapLayerChange,
-            setPanelEnabled: this.callbacks.setPanelEnabled,
-            waitForPanelLive: (panelId) => waitUntilPanelLive({
-              isLive: () => isCatalogPanelLive(panelId, this.ctx.panels),
-            }),
-            openSettings: (section) => {
-              if (this.ctx.isMobile || (typeof window !== 'undefined' && window.innerWidth <= 768)) {
-                this.analystFloatingHud?.close('control');
-              }
-              return this.ctx.unifiedSettings?.open(section);
-            },
-            closeSettings: () => this.ctx.unifiedSettings?.close(),
-            openBilling: () => {
-              if (this.ctx.unifiedSettings && getAuthState().user) {
-                if (this.ctx.isMobile || (typeof window !== 'undefined' && window.innerWidth <= 768)) {
-                  this.analystFloatingHud?.close('control');
-                }
-                return this.ctx.unifiedSettings.open('account');
-              }
-              if (typeof window !== 'undefined') {
-                window.open('https://www.worldmonitor.app/pro#pricing', '_blank', 'noopener,noreferrer');
-                return true;
-              }
-              return false;
-            },
-            getActiveTabId: () => this.getActiveTabId(),
-            exitInvestigationOverlay: () => this.exitInvestigationOverlay(),
-            syncUrlStateNow: this.callbacks.syncUrlStateNow,
-          }));
-        })
-        .catch((err) => {
-          console.error('[panel] failed to lazy-load "chat-analyst" dashboard action handler', err);
-        });
-      return panel;
-    });
-
-    this.lazyDefaultPanel(
-      'forecast',
-      () => import('@/components/ForecastPanel'),
-      'ForecastPanel',
-      undefined,
-      _lockPanels ? ['AI-powered geopolitical forecasts', 'Cross-domain cascade predictions', 'Prediction market calibration'] : undefined,
-    );
-
-    this.lazyDefaultPanel(
-      'oref-sirens',
-      () => import('@/components/OrefSirensPanel'),
-      'OrefSirensPanel',
-      undefined,
-      _lockPanels ? [t('premium.features.orefSirens1'), t('premium.features.orefSirens2')] : undefined,
-    );
-
-    this.lazyDefaultPanel(
-      'telegram-intel',
-      () => import('@/components/TelegramIntelPanel'),
-      'TelegramIntelPanel',
-      (panel) => panel.setAccessGrantedHandler(() => { void this.callbacks.loadTelegramIntel?.(); }),
-    );
-
-    this.lazyDefaultPanel(
-      'x-intel',
-      () => import('@/components/XIntelPanel'),
-      'XIntelPanel',
-      undefined,
-      _lockPanels ? [t('premium.features.xIntel1'), t('premium.features.xIntel2')] : undefined,
-    );
+    this.lazyDefaultPanel('oref-sirens', () => import('@/components/OrefSirensPanel'), 'OrefSirensPanel');
 
     this.lazyPanel('gcc-investments', async () => {
       const { focusInvestmentOnMap } = await import('@/services/investments-focus');
@@ -4338,38 +3935,11 @@ export class PanelLayoutManager implements AppModule {
 
     this.lazyDefaultPanel('world-clock', () => import('@/components/WorldClockPanel'), 'WorldClockPanel');
 
-    this.lazyImportedPanel('airline-intel', () => import('@/components/AirlineIntelPanel'), 'AirlineIntelPanel', (AirlineIntelPanel) => {
-      const panel = new AirlineIntelPanel();
-      void import('@/components/AviationCommandBar')
-        .then(({ AviationCommandBar }) => {
-          if (!this.ctx.isDestroyed) this.aviationCommandBar = new AviationCommandBar();
-        })
-        .catch((err) => {
-          console.error('[panel] failed to lazy-load "airline-intel" command bar', err);
-        });
-      return panel;
-    });
-
     this.lazyPanel('gulf-economies', () =>
       this.importPanel('gulf-economies', () => import('@/components/GulfEconomiesPanel'), 'GulfEconomiesPanel', (GulfEconomiesPanel) => new GulfEconomiesPanel()),
     );
-    this.lazyPanel('grocery-basket', () =>
-      this.importPanel('grocery-basket', () => import('@/components/GroceryBasketPanel'), 'GroceryBasketPanel', (GroceryBasketPanel) => new GroceryBasketPanel()),
-    );
-    this.lazyPanel('bigmac', () =>
-      this.importPanel('bigmac', () => import('@/components/BigMacPanel'), 'BigMacPanel', (BigMacPanel) => new BigMacPanel()),
-    );
     this.lazyPanel('fx', () =>
       this.importPanel('fx', () => import('@/components/FxPanel'), 'FxPanel', (FxPanel) => new FxPanel()),
-    );
-    this.lazyPanel('fuel-prices', () =>
-      this.importPanel('fuel-prices', () => import('@/components/FuelPricesPanel'), 'FuelPricesPanel', (FuelPricesPanel) => new FuelPricesPanel()),
-    );
-    this.lazyPanel('fao-food-price-index', () =>
-      this.importPanel('fao-food-price-index', () => import('@/components/FaoFoodPriceIndexPanel'), 'FaoFoodPriceIndexPanel', (FaoFoodPriceIndexPanel) => new FaoFoodPriceIndexPanel()),
-    );
-    this.lazyPanel('climate-news', () =>
-      this.importPanel('climate-news', () => import('@/components/ClimateNewsPanel'), 'ClimateNewsPanel', (ClimateNewsPanel) => new ClimateNewsPanel()),
     );
 
     this.lazyImportedPanel('live-news', () => import('@/components/LiveNewsPanel'), 'LiveNewsPanel', (LiveNewsPanel, module) => {
@@ -4378,83 +3948,16 @@ export class PanelLayoutManager implements AppModule {
       return new LiveNewsPanel();
     });
 
-    this.lazyDefaultPanel('live-webcams', () => import('@/components/LiveWebcamsPanel'), 'LiveWebcamsPanel');
-    this.lazyDefaultPanel('windy-webcams', () => import('@/components/PinnedWebcamsPanel'), 'PinnedWebcamsPanel');
-
-    this.lazyPanel('events', () =>
-      this.importPanel(
-        'events',
-        () => import('@/components/TechEventsPanel'),
-        'TechEventsPanel',
-        (TechEventsPanel) => {
-          const panel = new TechEventsPanel('events', () => this.ctx.allNews);
-          panel.setMapNavigateHandler((lat, lng) => { this.ctx.map?.setCenter(lat, lng, 10); });
-          return panel;
-        },
-      ),
-    );
-    this.lazyDefaultPanel('internet-disruptions', () => import('@/components/InternetDisruptionsPanel'), 'InternetDisruptionsPanel');
-    this.lazyDefaultPanel('service-status', () => import('@/components/ServiceStatusPanel'), 'ServiceStatusPanel');
-
-    this.lazyImportedPanel('tech-readiness', () => import('@/components/TechReadinessPanel'), 'TechReadinessPanel', (TechReadinessPanel) => {
-      const p = new TechReadinessPanel();
-      // Auto-refresh where the variant ships the panel (full + tech) or the
-      // user enabled it. The seed is global, so it loads on every edition.
-      if (isPanelInVariantDefaults('tech-readiness') || this.ctx.panelSettings['tech-readiness']?.enabled === true) {
-        void p.refresh();
-      }
-      return p;
-    });
-
-    this.lazyImportedPanel('national-debt', () => import('@/components/NationalDebtPanel'), 'NationalDebtPanel', (NationalDebtPanel) => {
-      const p = new NationalDebtPanel();
-      void p.refresh();
-      return p;
-    });
-
-    this.lazyDefaultPanel('cross-source-signals', () => import('@/components/CrossSourceSignalsPanel'), 'CrossSourceSignalsPanel');
-
-    // Hub panels pull retained clusters at mount rather than going through
-    // callPanel()/replayPendingCalls(). That queue would have to be fed the
-    // computed activities on every clustering pass, and computing tech activities
-    // requires the tech-activity → tech-hub-index → ~62KB tech-geo chain — which
-    // applyTechHubActivities() deliberately loads only when the panel is already
-    // mounted (#4404). Pulling on mount keeps that chunk off the critical path.
-    this.lazyImportedPanel('geo-hubs', () => import('@/components/GeoHubsPanel'), 'GeoHubsPanel', (GeoHubsPanel) => {
-      const p = new GeoHubsPanel();
-      p.setOnHubClick((hub) => { this.ctx.map?.setCenter(hub.lat, hub.lon, 4); });
-      hydrateGeoHubPanelFromClusters(p, this.ctx.latestClusters, {
-        allowEmpty: this.ctx.clustersSettled,
-      });
-      return p;
-    });
-
-    this.lazyImportedPanel('tech-hubs', () => import('@/components/TechHubsPanel'), 'TechHubsPanel', (TechHubsPanel) => {
-      const p = new TechHubsPanel();
-      p.setOnHubClick((hub) => { this.ctx.map?.setCenter(hub.lat, hub.lon, 4); });
-      void hydrateTechHubPanelFromClusters(p, this.ctx.latestClusters, {
-        allowEmpty: this.ctx.clustersSettled,
-      }).catch((err) => {
-        console.error('[panel] failed to lazy-load "tech-hubs" activity data', err);
-      });
-      return p;
-    });
-
-    this.lazyImportedPanel('ai-regulation', () => import('@/components/RegulationPanel'), 'RegulationPanel', (RegulationPanel) => new RegulationPanel('ai-regulation'));
-
     this.lazyPanel('macro-signals', () =>
       this.importPanel('macro-signals', () => import('@/components/MacroSignalsPanel'), 'MacroSignalsPanel', (MacroSignalsPanel) => new MacroSignalsPanel()),
     );
     this.lazyDefaultPanel('fear-greed', () => import('@/components/FearGreedPanel'), 'FearGreedPanel');
     this.lazyDefaultPanel('aaii-sentiment', () => import('@/components/AAIISentimentPanel'), 'AAIISentimentPanel');
     this.lazyDefaultPanel('market-breadth', () => import('@/components/MarketBreadthPanel'), 'MarketBreadthPanel');
-    this.lazyDefaultPanel('news-market-correlation', () => import('@/components/NewsMarketCorrelationPanel'), 'NewsMarketCorrelationPanel');
     this.lazyDefaultPanel('macro-tiles', () => import('@/components/MacroTilesPanel'), 'MacroTilesPanel');
-    this.lazyDefaultPanel('fsi', () => import('@/components/FSIPanel'), 'FSIPanel');
     this.lazyDefaultPanel('nq-pulse', () => import('@/components/NqPulsePanel'), 'NqPulsePanel');
     this.lazyDefaultPanel('nq-catalysts', () => import('@/components/NqCatalystsPanel'), 'NqCatalystsPanel');
     this.lazyDefaultPanel('yield-curve', () => import('@/components/YieldCurvePanel'), 'YieldCurvePanel');
-    this.lazyDefaultPanel('earnings-calendar', () => import('@/components/EarningsCalendarPanel'), 'EarningsCalendarPanel');
     this.lazyDefaultPanel('material-events', () => import('@/components/MaterialEventsPanel'), 'MaterialEventsPanel');
     this.lazyDefaultPanel('economic-calendar', () => import('@/components/EconomicCalendarPanel'), 'EconomicCalendarPanel');
     this.lazyDefaultPanel('cot-positioning', () => import('@/components/CotPositioningPanel'), 'CotPositioningPanel');
@@ -4464,80 +3967,9 @@ export class PanelLayoutManager implements AppModule {
     this.lazyDefaultPanel('hormuz-tracker', () => import('@/components/HormuzPanel'), 'HormuzPanel');
     this.lazyDefaultPanel('etf-flows', () => import('@/components/ETFFlowsPanel'), 'ETFFlowsPanel');
     this.lazyDefaultPanel('stablecoins', () => import('@/components/StablecoinPanel'), 'StablecoinPanel');
-
-    if (this.ctx.isDesktopApp) {
-      this.lazyImportedPanel('runtime-config', () => import('@/components/RuntimeConfigPanel'), 'RuntimeConfigPanel', (RuntimeConfigPanel) => new RuntimeConfigPanel({ mode: 'alert' }));
-    }
-
     this.lazyDefaultPanel('insights', () => import('@/components/InsightsPanel'), 'InsightsPanel');
-    if (isPanelInVariantDefaults('threat-timeline')) {
-      this.lazyDefaultPanel('threat-timeline', () => import('@/components/ThreatTimelinePanel'), 'ThreatTimelinePanel');
-    }
 
-    // Global Giving panel (all variants)
-    this.lazyDefaultPanel('giving', () => import('@/components/GivingPanel'), 'GivingPanel');
-
-    // Happy variant panels (lazy-loaded — only relevant for happy variant)
-    if (SITE_VARIANT === 'happy') {
-      this.lazyImportedPanel('positive-feed', () => import('@/components/PositiveNewsFeedPanel'), 'PositiveNewsFeedPanel', (PositiveNewsFeedPanel) => {
-        const p = new PositiveNewsFeedPanel();
-        this.ctx.positivePanel = p;
-        return p;
-      });
-
-      this.lazyImportedPanel('counters', () => import('@/components/CountersPanel'), 'CountersPanel', (CountersPanel) => {
-        const p = new CountersPanel();
-        p.startTicking();
-        this.ctx.countersPanel = p;
-        return p;
-      });
-
-      this.lazyImportedPanel('progress', () => import('@/components/ProgressChartsPanel'), 'ProgressChartsPanel', (ProgressChartsPanel) => {
-        const p = new ProgressChartsPanel();
-        this.ctx.progressPanel = p;
-        return p;
-      });
-
-      this.lazyImportedPanel('breakthroughs', () => import('@/components/BreakthroughsTickerPanel'), 'BreakthroughsTickerPanel', (BreakthroughsTickerPanel) => {
-        const p = new BreakthroughsTickerPanel();
-        this.ctx.breakthroughsPanel = p;
-        return p;
-      });
-
-      this.lazyImportedPanel('spotlight', () => import('@/components/HeroSpotlightPanel'), 'HeroSpotlightPanel', (HeroSpotlightPanel) => {
-        const p = new HeroSpotlightPanel();
-        p.onLocationRequest = (lat: number, lon: number) => {
-          this.ctx.map?.setCenter(lat, lon, 4);
-          this.ctx.map?.flashLocation(lat, lon, 3000);
-        };
-        this.ctx.heroPanel = p;
-        return p;
-      });
-
-      this.lazyImportedPanel('digest', () => import('@/components/GoodThingsDigestPanel'), 'GoodThingsDigestPanel', (GoodThingsDigestPanel) => {
-        const p = new GoodThingsDigestPanel();
-        this.ctx.digestPanel = p;
-        return p;
-      });
-
-      this.lazyImportedPanel('species', () => import('@/components/SpeciesComebackPanel'), 'SpeciesComebackPanel', (SpeciesComebackPanel) => {
-        const p = new SpeciesComebackPanel();
-        this.ctx.speciesPanel = p;
-        return p;
-      });
-
-    }
-
-    // Renewable Energy is shared by happy and energy variants.
-    if (this.shouldCreatePanel('renewable')) {
-      this.lazyImportedPanel('renewable', () => import('@/components/RenewableEnergyPanel'), 'RenewableEnergyPanel', (RenewableEnergyPanel) => {
-        const p = new RenewableEnergyPanel();
-        this.ctx.renewablePanel = p;
-        return p;
-      });
-    }
-
-    // Always load custom widgets — Pro gating is handled reactively by auth state.
+    // Always load custom widgets
     for (const spec of loadWidgets()) {
       if (!this.ctx.panelSettings[spec.id]) {
         this.ctx.panelSettings[spec.id] = { name: spec.title, enabled: true, priority: 3 };
@@ -4549,21 +3981,6 @@ export class PanelLayoutManager implements AppModule {
           () => import('@/components/CustomWidgetPanel'),
           'CustomWidgetPanel',
           (CustomWidgetPanel) => new CustomWidgetPanel(capturedSpec),
-        ),
-      );
-    }
-
-    for (const spec of loadMcpPanels()) {
-      if (!this.ctx.panelSettings[spec.id]) {
-        this.ctx.panelSettings[spec.id] = { name: spec.title, enabled: true, priority: 3 };
-      }
-      const capturedSpec = spec;
-      this.lazyPanel(spec.id, () =>
-        this.importPanel(
-          spec.id,
-          () => import('@/components/McpDataPanel'),
-          'McpDataPanel',
-          (McpDataPanel) => new McpDataPanel(capturedSpec),
         ),
       );
     }
@@ -4976,16 +4393,6 @@ export class PanelLayoutManager implements AppModule {
 
   addMcpPanel(spec: McpPanelSpec): void {
     saveMcpPanel(spec);
-    this.ctx.panelSettings[spec.id] = { name: spec.title, enabled: true, priority: 3 };
-    saveToStorage(STORAGE_KEYS.panels, this.ctx.panelSettings);
-    void this.importPanel(
-      spec.id,
-      () => import('@/components/McpDataPanel'),
-      'McpDataPanel',
-      (McpDataPanel) => new McpDataPanel(spec),
-    ).then((panel) => {
-      if (panel) this.addDynamicPanel(spec.id, panel);
-    });
   }
 
   private getSavedPanelOrder(): string[] {

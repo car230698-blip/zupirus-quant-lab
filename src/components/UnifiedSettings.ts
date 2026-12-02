@@ -69,8 +69,6 @@ import {
 } from '@/services/entitlements';
 import { hasPremiumAccess } from '@/services/panel-gating';
 import { getSubscription, isSubscriptionLoaded, onSubscriptionChange, openBillingPortal, prereserveBillingPortalTab, type SubscriptionInfo } from '@/services/billing';
-import { BusinessSeatsSection } from '@/components/BusinessSeatsSection';
-import { EnterpriseSeatsSection } from '@/components/EnterpriseSeatsSection';
 import {
   deriveBillingUxState,
   getReactivationHref,
@@ -269,8 +267,8 @@ export class UnifiedSettings {
   private planLimitNoticesLoading = false;
   private planLimitNoticesError = '';
   // ---- Business Pro seats (plan 2026-07-24-001 U7) ----
-  private readonly businessSeatsSection: BusinessSeatsSection;
-  private readonly enterpriseSeatsSection: EnterpriseSeatsSection;
+  private readonly businessSeatsSection: { destroy?(): void; reset?(): void; render?(...args: any[]): void; [k: string]: any } = {};
+  private readonly enterpriseSeatsSection: { destroy?(): void; reset?(): void; render?(...args: any[]): void; [k: string]: any } = {};
   // ---- Connected MCP clients tab (plan 2026-05-10-001 U9) ----
   private mcpClients: McpClientInfo[] = [];
   private mcpClientsLoading = false;
@@ -307,8 +305,6 @@ export class UnifiedSettings {
     declareOverlay(this.overlay, { reload: 'blocking' });
     this.overlay.setAttribute('aria-label', t('header.settings'));
     this.focusTrap = createFocusTrap(this.overlay);
-    this.businessSeatsSection = new BusinessSeatsSection(this.overlay);
-    this.enterpriseSeatsSection = new EnterpriseSeatsSection(this.overlay);
 
     this.resetPanelDraft();
 
