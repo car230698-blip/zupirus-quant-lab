@@ -507,7 +507,7 @@ export class PanelTabBar {
     // The tablist owns only tabs; the add, options and team buttons are siblings in the bar.
     const hasTeam = this.callbacks.team?.view() != null;
     const teamBtn = hasTeam ? [this.teamBtn] : [];
-    const focusBtn = this.callbacks.focus ? [this.focusBtn] : [];
+    const focusBtn: HTMLElement[] = [];
     if (this.callbacks.focus) {
       const focusedTab = this.callbacks.focus.isFocused();
       const label = t(focusedTab ? 'focus.tabButtonTitleActive' : 'focus.tabButtonTitle');

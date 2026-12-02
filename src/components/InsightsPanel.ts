@@ -572,7 +572,7 @@ export class InsightsPanel extends Panel {
         this.setProgress(3, totalSteps, t('components.insights.usingCachedBrief'));
       }
 
-      this.setDataBadge(worldBrief ? 'live' : 'unavailable');
+      this.setDataBadge(worldBrief || importantItems.length > 0 ? 'live' : 'unavailable');
 
       const briefSources = this.cachedBriefSources.length > 0 ? this.cachedBriefSources : currentBriefSources;
       // #7464: the brief is already in hand. #7118 named holding it behind

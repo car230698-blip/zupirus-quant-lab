@@ -47,7 +47,6 @@ const FINANCE_PANELS: Record<string, PanelConfig> = {
   // Geopolitics: Military & Conflicts (Forex / Safe-Haven & Oil Impact)
   cii: { name: 'Country Instability', enabled: true, priority: 1 },
   'strategic-risk': { name: 'Strategic Geopolitical Risk', enabled: true, priority: 1 },
-  'ucdp-events': { name: 'Armed Conflict Events', enabled: true, priority: 1 },
   'strategic-posture': { name: 'Military Force Posture', enabled: true, priority: 2 },
   'military-correlation': { name: 'Military Activity', enabled: false, priority: 2 },
   'escalation-correlation': { name: 'Escalation Monitor', enabled: false, priority: 2 },
@@ -55,7 +54,6 @@ const FINANCE_PANELS: Record<string, PanelConfig> = {
   'hormuz-tracker': { name: 'Hormuz Trade Tracker', enabled: false, priority: 2 },
   'ukmto-incidents': { name: 'UKMTO Maritime Incidents', enabled: false, priority: 2 },
   'oref-sirens': { name: 'Conflict Alerts', enabled: false, priority: 2 },
-  'sanctions-pressure': { name: 'Sanctions Pressure', enabled: true, priority: 1 },
   'supply-chain': { name: 'Supply Chain', enabled: true, priority: 1 },
   'china-corridors': { name: 'China Logistics Corridors', enabled: false, priority: 2 },
   'china-activity-nowcast': { name: 'China Activity Nowcast', enabled: false, priority: 2 },
@@ -103,11 +101,11 @@ const FINANCE_MAP_LAYERS: MapLayers = {
   ais: false,
   nuclear: false,
   irradiators: false,
-  sanctions: true,
+  sanctions: false,
   weather: false,
   canadaRoads: false,
   canadaAlerts: false,
-  economic: true,
+  economic: false,
   waterways: true,
   outages: false,
   cyberThreats: false,
@@ -120,7 +118,7 @@ const FINANCE_MAP_LAYERS: MapLayers = {
   minerals: false,
   fires: false,
   // Data source layers
-  ucdpEvents: true,
+  ucdpEvents: false,
   displacement: false,
   climate: false,
   // Tech layers (disabled)
@@ -182,7 +180,7 @@ const FINANCE_MOBILE_MAP_LAYERS: MapLayers = {
   minerals: false,
   fires: false,
   // Data source layers
-  ucdpEvents: true,
+  ucdpEvents: false,
   displacement: false,
   climate: false,
   // Tech layers (disabled)

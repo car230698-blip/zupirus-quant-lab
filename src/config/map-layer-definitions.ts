@@ -188,10 +188,9 @@ const VARIANT_LAYER_ORDER: Record<MapVariant, Array<keyof MapLayers>> = {
     'techEvents', 'resilienceScore', 'natural', 'fires', 'dayNight',
   ],
   finance: [
-    'stockExchanges', 'financialCenters', 'centralBanks', 'commodityHubs',
-    'gulfInvestments', 'economic', 'tradeRoutes', 'waterways', 'pipelines',
-    'sanctions', 'conflicts', 'ucdpEvents', 'hotspots', 'bases', 'military',
-    'ciiChoropleth', 'dayNight',
+    'stockExchanges', 'financialCenters', 'centralBanks',
+    'tradeRoutes', 'waterways', 'pipelines',
+    'conflicts', 'hotspots', 'bases', 'military', 'ciiChoropleth',
   ],
   happy: [
     'positiveEvents', 'kindness', 'happiness', 'resilienceScore',

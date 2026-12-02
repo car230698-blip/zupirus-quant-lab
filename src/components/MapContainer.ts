@@ -27,7 +27,6 @@ import { isProTierResolved } from '@/services/widget-store';
 import { t } from '@/services/i18n';
 import type { MapComponent, MapComponentOptions } from './Map';
 import type { DeckGLMap, DeckMapView, CountryClickPayload } from './DeckGLMap';
-import type { GlobeMap } from './GlobeMap';
 import type {
   MapLayers,
   Hotspot,
@@ -213,7 +212,9 @@ export class MapContainer {
   private readonly preferDesktopRenderer: boolean;
   private deckGLMap: DeckGLMap | null = null;
   private svgMap: MapComponent | null = null;
-  private globeMap: GlobeMap | null = null;
+  // 3D Globe removed — always null (2D map only)
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  private globeMap: any = null;
   private autoRotateHeld = false;
   private zoomCap: number | null = null;
   private supplyChainPanel: import('@/components/SupplyChainPanel').SupplyChainPanel | null = null;
@@ -353,7 +354,12 @@ export class MapContainer {
     this.isFreeTierFallbackActive = options.isFreeTierFallbackActive ?? null;
     this.isMobile = isMobileDevice();
     this.preferDesktopRenderer = options.preferDesktopRenderer ?? false;
-    this.useGlobe = preferGlobe && this.hasGlobeSupport();
+    this.useGlobe = false;
+    void preferGlobe;
+    void this.autoRotateHeld;
+    void this.hasGlobeSupport;
+    void this.handleGlobeInitFailure;
+    void this.destroyFlatMap;
 
     this.useDeckGL = !this.useGlobe && this.shouldUseDeckGL();
 
@@ -703,26 +709,10 @@ export class MapContainer {
   }
 
   private async createGlobeMap(rendererToken: number): Promise<void> {
-    const globeToken = ++this.globeInitToken;
-    try {
-      markLcpDebug('wm:map:globe-init-start');
-      const { GlobeMap } = await import('./GlobeMap');
-      if (!this.isCurrentRendererInit(rendererToken)) return;
-      this.prepareRendererDom('globe-mode');
-      this.globeMap = new GlobeMap(this.container, this.initialState, {
-        onInitError: (error) => this.handleGlobeInitFailure(globeToken, error),
-        chrome: this.chrome,
-      });
-      this.globeMap.holdAutoRotate(this.autoRotateHeld);
-      this.rehydrateActiveMap();
-      void this.globeMap.whenReady().then(() => {
-        if (!this.isCurrentRendererInit(rendererToken) || !this.useGlobe) return;
-        this.markRendererReady(rendererToken);
-        markLcpDebug('wm:map:globe-ready');
-      }).catch(() => {});
-    } catch (error) {
-      this.handleGlobeInitFailure(globeToken, error);
-    }
+    // 3D Globe removed — always use 2D map.
+    this.useGlobe = false;
+    this.useDeckGL = true;
+    await this.createDeckGLMap(rendererToken);
   }
 
   private handleGlobeInitFailure(token: number, error: unknown): void {
@@ -855,22 +845,9 @@ export class MapContainer {
     }
   }
 
-  /** Switch to 3D globe mode at runtime (called from Settings). */
+  /** 3D globe removed — stays in 2D flat mode. */
   public switchToGlobe(): Promise<MapRendererSwitchResult> {
-    if (!this.useGlobe) {
-      const snapshot = this.getState();
-      const center = this.getCenter();
-      this.resizeObserver?.disconnect();
-      this.resizeObserver = null;
-      this.destroyFlatMap();
-      this.useGlobe = true;
-      this.useDeckGL = false;
-      const layers = sanitizeResilienceScoreForRenderer(snapshot.layers, false);
-      this.initialState = layers === snapshot.layers ? snapshot : { ...snapshot, layers };
-      this.pendingCenter = center ? { ...center, zoom: snapshot.zoom } : null;
-      void this.init();
-    }
-    return this.waitForRendererSwitch('globe');
+    return this.switchToFlat();
   }
 
   /** Reload basemap style (called when map provider changes in Settings). */
