@@ -194,6 +194,7 @@ import { refreshDataFreshnessFromHealth } from '@/services/health-freshness';
 import { scheduleAfterFirstPaint } from '@/utils/after-paint';
 import type { SearchManager } from '@/app/search-manager';
 import { RefreshScheduler } from '@/app/refresh-scheduler';
+import { ZupirusAiChatWidget } from '@/components/ZupirusAiChatWidget';
 import { PanelLayoutManager } from '@/app/panel-layout';
 import { DataLoaderManager } from '@/app/data-loader';
 import { EventHandlerManager } from '@/app/event-handlers';
@@ -422,6 +423,7 @@ export class App {
   // App instance gets its own single attempt.
   private autoGeoRecenterApplied = false;
 
+  private zupirusAiChat: ZupirusAiChatWidget | null = null;
   private panelLayout: PanelLayoutManager;
   private dataLoader: DataLoaderManager;
   private eventHandlers: EventHandlerManager;
@@ -3316,6 +3318,18 @@ export class App {
     markLcpDebug('wm:layout:init-start');
     await this.panelLayout.init();
     markLcpDebug('wm:layout:init-complete');
+    if (typeof document !== 'undefined' && !this.state.isDestroyed) {
+      this.zupirusAiChat?.destroy();
+      this.zupirusAiChat = new ZupirusAiChatWidget({
+        getNews: () => this.state.allNews,
+        getDashboardSummary: () => {
+          const activePanels = Object.entries(this.state.panelSettings)
+            .filter(([, cfg]) => cfg?.enabled)
+            .map(([k]) => k);
+          return `Khung thời gian: ${this.state.currentTimeRange} | Số tin đã nạp: ${this.state.allNews.length} | Cụm tin AI: ${this.state.latestClusters.length} | Số bảng đang bật: ${activePanels.length}`;
+        },
+      });
+    }
     this.eventHandlers.setupSearchControls();
     this.updateConnectivityUi();
     window.addEventListener('online', this.handleConnectivityChange);
@@ -4047,6 +4061,8 @@ export class App {
     // downloading models or restarting for a destroyed app (#7779).
     this.localAiInitEpoch += 1;
     this.state.isDestroyed = true;
+    this.zupirusAiChat?.destroy();
+    this.zupirusAiChat = null;
     this.latestSearchAdsb = [];
     this.latestSearchMilitary = [];
     this.latestSearchAdsbUpdatedAt = 0;
