@@ -1,7 +1,6 @@
 import countryCoverageOptIns from '../../shared/country-news-opt-ins.json';
 import publisherDirectOptIns from '../../shared/publisher-direct-opt-ins.json';
 import type { Feed } from '@/types';
-import { SITE_VARIANT } from './variant';
 import { rssProxyUrl } from '@/utils';
 import { mergeCanonicalFeeds } from './feed-resolution';
 import {
@@ -92,85 +91,31 @@ export function getSourcePanelId(sourceName: string): string {
   return _sourcePanelMap.get(sourceName) ?? 'politics';
 }
 
-// Exported for the geographic coverage audit (scripts/geo-coverage-health.mjs,
-// #5957) — the full-variant news catalog is the reference set the audit counts.
-export const FULL_FEEDS: Record<string, Feed[]> = browserFeeds('full');
-
-// Tech/AI variant feeds
-const TECH_FEEDS: Record<string, Feed[]> = browserFeeds('tech');
-
 // Finance/Trading variant feeds (all free RSS / Google News proxies)
-const FINANCE_FEEDS: Record<string, Feed[]> = browserFeeds('finance');
+const EXCLUDED_FINANCE_FEEDS = new Set(['NFT News']);
+const rawFinanceFeeds = browserFeeds('finance');
+const FINANCE_FEEDS: Record<string, Feed[]> = Object.fromEntries(
+  Object.entries(rawFinanceFeeds).map(([cat, list]) => [
+    cat,
+    list.filter((f) => !EXCLUDED_FINANCE_FEEDS.has(f.name)),
+  ]),
+);
 
-const HAPPY_FEEDS: Record<string, Feed[]> = browserFeeds('happy');
+// Exported for compatibility with any audit/helper referencing FULL_FEEDS
+export const FULL_FEEDS: Record<string, Feed[]> = FINANCE_FEEDS;
 
-// Commodity variant feeds
-const COMMODITY_FEEDS: Record<string, Feed[]> = browserFeeds('commodity');
+// Finance-only active feed map
+export const FEEDS: Record<string, Feed[]> = FINANCE_FEEDS;
 
-// Energy variant feeds — energy.worldmonitor.app
-// Keys are matched against panel IDs in src/config/panels.ts ENERGY_PANELS +
-// brief news-category overrides in src/app/data-loader.ts. Keep in sync when
-// ENERGY_PANELS changes.
-const ENERGY_FEEDS: Record<string, Feed[]> = browserFeeds('energy');
-
-// Variant-aware exports
-export const FEEDS = SITE_VARIANT === 'tech'
-  ? TECH_FEEDS
-  : SITE_VARIANT === 'finance'
-    ? FINANCE_FEEDS
-    : SITE_VARIANT === 'happy'
-      ? HAPPY_FEEDS
-      : SITE_VARIANT === 'commodity'
-        ? COMMODITY_FEEDS
-        : SITE_VARIANT === 'energy'
-          ? ENERGY_FEEDS
-          : FULL_FEEDS;
-
-// Canonical category→feeds map: the union of every variant's feed set.
-// `FEEDS` (above) is just the active variant's PRESET; users freely customize
-// their panel set, so any enabled news panel must be able to resolve its feeds
-// regardless of which variant it "belongs" to. Consumers:
-//  • data-loader `loadNews()` — loads preset categories + custom enabled panels
-//  • panel-layout — creates a NewsPanel for any enabled category, not just preset
-// See src/config/feed-resolution.ts for the merge + resolution helpers.
-// On-demand categories are in the canonical registry so an enabled matching
-// panel can resolve feeds, but they are NOT part of any variant FEEDS preset.
-export const ON_DEMAND_FEEDS: Record<string, Feed[]> = browserFeeds('ondemand');
+export const ON_DEMAND_FEEDS: Record<string, Feed[]> = {};
 
 export const CANONICAL_FEEDS: Record<string, Feed[]> = mergeCanonicalFeeds([
-  FULL_FEEDS,
-  TECH_FEEDS,
   FINANCE_FEEDS,
-  COMMODITY_FEEDS,
-  ENERGY_FEEDS,
-  HAPPY_FEEDS,
-  ON_DEMAND_FEEDS,
 ]);
 
 export const SOURCE_REGION_MAP: Record<string, { labelKey: string; feedKeys: string[] }> = {
-  // Full (geopolitical) variant regions
-  worldwide: { labelKey: 'header.sourceRegionWorldwide', feedKeys: ['politics', 'crisis'] },
-  us: { labelKey: 'header.sourceRegionUS', feedKeys: ['us', 'gov'] },
-  europe: { labelKey: 'header.sourceRegionEurope', feedKeys: ['europe'] },
-  middleeast: { labelKey: 'header.sourceRegionMiddleEast', feedKeys: ['middleeast'] },
-  africa: { labelKey: 'header.sourceRegionAfrica', feedKeys: ['africa'] },
-  latam: { labelKey: 'header.sourceRegionLatAm', feedKeys: ['latam'] },
-  asia: { labelKey: 'header.sourceRegionAsiaPacific', feedKeys: ['asia'] },
-  topical: { labelKey: 'header.sourceRegionTopical', feedKeys: ['energy', 'tech', 'ai', 'finance', 'layoffs', 'thinktanks', 'science'] },
-  intel: { labelKey: 'header.sourceRegionIntel', feedKeys: [] },
-
-  // Tech variant regions
-  techNews: { labelKey: 'header.sourceRegionTechNews', feedKeys: ['tech', 'hardware'] },
-  aiMl: { labelKey: 'header.sourceRegionAiMl', feedKeys: ['ai'] },
-  startupsVc: { labelKey: 'header.sourceRegionStartupsVc', feedKeys: ['startups', 'vcblogs', 'funding', 'unicorns', 'accelerators', 'ipo'] },
-  regionalTech: { labelKey: 'header.sourceRegionRegionalTech', feedKeys: ['regionalStartups'] },
-  developer: { labelKey: 'header.sourceRegionDeveloper', feedKeys: ['github', 'cloud', 'dev', 'producthunt', 'outages'] },
-  cybersecurity: { labelKey: 'header.sourceRegionCybersecurity', feedKeys: ['security'] },
-  techPolicy: { labelKey: 'header.sourceRegionTechPolicy', feedKeys: ['policy', 'thinktanks'] },
-  techMedia: { labelKey: 'header.sourceRegionTechMedia', feedKeys: ['podcasts', 'layoffs', 'finance'] },
-
-  // Finance variant regions
-  marketsAnalysis: { labelKey: 'header.sourceRegionMarkets', feedKeys: ['markets', 'analysis', 'ipo'] },
+  // Finance variant regions + core military/geopolitics intel
+  marketsAnalysis: { labelKey: 'header.sourceRegionMarkets', feedKeys: ['markets', 'analysis', 'ipo', 'nq-news'] },
   fixedIncomeFx: { labelKey: 'header.sourceRegionFixedIncomeFx', feedKeys: ['forex', 'bonds'] },
   commoditiesRegion: { labelKey: 'header.sourceRegionCommodities', feedKeys: ['commodities'] },
   cryptoDigital: { labelKey: 'header.sourceRegionCryptoDigital', feedKeys: ['crypto', 'fintech'] },
@@ -178,9 +123,32 @@ export const SOURCE_REGION_MAP: Record<string, { labelKey: string; feedKeys: str
   dealsCorpFin: { labelKey: 'header.sourceRegionDeals', feedKeys: ['institutional', 'derivatives'] },
   finRegulation: { labelKey: 'header.sourceRegionFinRegulation', feedKeys: ['fin-regulation'] },
   gulfMena: { labelKey: 'header.sourceRegionGulfMena', feedKeys: ['gccNews'] },
+  intel: { labelKey: 'header.sourceRegionIntel', feedKeys: [] },
 };
 
-export const INTEL_SOURCES: Feed[] = browserIntelSources(BROWSER_CATALOG).map(proxied);
+// Keep only core military/defense/geopolitics sources relevant to FX/Oil/Gold risk;
+// exclude unrelated ransomware, cyber, investigative journalism, and academic think-tank feeds.
+const ALLOWED_INTEL_SOURCES = new Set([
+  'Defense One',
+  'The War Zone',
+  'Defense News',
+  'Breaking Defense',
+  'Military Times',
+  'Task & Purpose',
+  'USNI News',
+  'gCaptain',
+  'Oryx OSINT',
+  'Janes',
+  'UK MOD',
+  'CSIS',
+  'Bellingcat',
+  'Foreign Policy',
+  'Foreign Affairs',
+]);
+
+export const INTEL_SOURCES: Feed[] = browserIntelSources(BROWSER_CATALOG)
+  .filter((f) => ALLOWED_INTEL_SOURCES.has(f.name))
+  .map(proxied);
 
 /** Unique configured feed names across every variant map + intel sources. */
 export function listConfiguredFeedNames(): string[] {
@@ -704,7 +672,8 @@ export const DEFAULT_ENABLED_SOURCES: Record<string, string[]> = {
 
 export const DEFAULT_ENABLED_INTEL: string[] = [
   'Defense One', 'Breaking Defense', 'The War Zone', 'Defense News',
-  'Military Times', 'USNI News', 'Bellingcat', 'Krebs Security',
+  'Military Times', 'USNI News', 'Bellingcat', 'Oryx OSINT', 'Task & Purpose',
+  'gCaptain', 'Janes', 'UK MOD', 'CSIS', 'Foreign Policy', 'Foreign Affairs',
 ];
 
 function getExplicitDefaultEnabledSources(): Set<string> {
