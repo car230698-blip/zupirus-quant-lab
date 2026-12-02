@@ -27,6 +27,7 @@ const FINANCE_PANELS: Record<string, PanelConfig> = {
   map: { name: 'Global Markets & Geopolitics Map', enabled: true, priority: 1 },
   'live-news': { name: 'Market Headlines', enabled: LIVE_MEDIA_PANELS_ENABLED, priority: 1 },
   insights: { name: 'AI Market Insights', enabled: true, priority: 1 },
+  'forex-ai-impact': { name: 'AI Tác động Forex & Vàng', enabled: true, priority: 1 },
   markets: { name: 'Live Markets', enabled: true, priority: 1 },
   'markets-news': { name: 'Markets News', enabled: true, priority: 2 },
   forex: { name: 'Forex & Currencies', enabled: true, priority: 1 },
@@ -561,7 +562,7 @@ export const PANEL_CATEGORY_MAP: Record<string, { labelKey: string; panelKeys: s
   // All variants — essential panels
   core: {
     labelKey: 'header.panelCatCore',
-    panelKeys: ['map', 'live-news', 'live-webcams', 'windy-webcams', 'insights', 'strategic-posture', 'latest-brief'],
+    panelKeys: ['map', 'live-news', 'live-webcams', 'windy-webcams', 'insights', 'forex-ai-impact', 'strategic-posture', 'latest-brief'],
   },
 
   // Full (geopolitical) variant — marketsFinance/topical/dataTracking are

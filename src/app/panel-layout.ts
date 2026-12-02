@@ -3968,6 +3968,7 @@ export class PanelLayoutManager implements AppModule {
     this.lazyDefaultPanel('etf-flows', () => import('@/components/ETFFlowsPanel'), 'ETFFlowsPanel');
     this.lazyDefaultPanel('stablecoins', () => import('@/components/StablecoinPanel'), 'StablecoinPanel');
     this.lazyDefaultPanel('insights', () => import('@/components/InsightsPanel'), 'InsightsPanel');
+    this.lazyImportedPanel('forex-ai-impact', () => import('@/components/ForexAiImpactPanel'), 'ForexAiImpactPanel', (ForexAiImpactPanel) => new ForexAiImpactPanel(() => this.ctx.allNews));
 
     // Always load custom widgets
     for (const spec of loadWidgets()) {
