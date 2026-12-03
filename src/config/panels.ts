@@ -71,7 +71,7 @@ const FINANCE_PANELS: Record<string, PanelConfig> = {
   'cot-positioning': { name: 'COT Positioning', enabled: true, priority: 2 },
   'liquidity-shifts': { name: 'Liquidity Shifts', enabled: true, priority: 1 },
   'positioning-247': { name: '24/7 Positioning', enabled: true, priority: 1 },
-  'gold-intelligence': { name: 'Gold Intelligence', enabled: true, priority: 60 },
+  'gold-intelligence': { name: 'Gold Intelligence', enabled: true, priority: 1 },
   derivatives: { name: 'Derivatives & Options', enabled: true, priority: 2 },
   fintech: { name: 'Fintech & Trading Tech', enabled: true, priority: 2 },
   'fin-regulation': { name: 'Financial Regulation', enabled: true, priority: 2 },

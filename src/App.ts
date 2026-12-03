@@ -194,7 +194,11 @@ import { refreshDataFreshnessFromHealth } from '@/services/health-freshness';
 import { scheduleAfterFirstPaint } from '@/utils/after-paint';
 import type { SearchManager } from '@/app/search-manager';
 import { RefreshScheduler } from '@/app/refresh-scheduler';
-import { ZupirusAiChatWidget } from '@/components/ZupirusAiChatWidget';
+import { ZupirusAiChatWidget, type ZupirusAiAction } from '@/components/ZupirusAiChatWidget';
+import { MarketPulseBar } from '@/components/MarketPulseBar';
+import { QuickPanelDrawer } from '@/components/QuickPanelDrawer';
+import { getCountryCentroid } from '@/services/country-geometry';
+import { COUNTRY_ACTIVITY_BOUNDS } from '@/services/country-military-activity';
 import { PanelLayoutManager } from '@/app/panel-layout';
 import { DataLoaderManager } from '@/app/data-loader';
 import { EventHandlerManager } from '@/app/event-handlers';
@@ -424,6 +428,8 @@ export class App {
   private autoGeoRecenterApplied = false;
 
   private zupirusAiChat: ZupirusAiChatWidget | null = null;
+  private marketPulseBar: MarketPulseBar | null = null;
+  private quickPanelDrawer: QuickPanelDrawer | null = null;
   private panelLayout: PanelLayoutManager;
   private dataLoader: DataLoaderManager;
   private eventHandlers: EventHandlerManager;
@@ -3319,14 +3325,112 @@ export class App {
     await this.panelLayout.init();
     markLcpDebug('wm:layout:init-complete');
     if (typeof document !== 'undefined' && !this.state.isDestroyed) {
+      this.quickPanelDrawer?.destroy();
+      this.marketPulseBar?.destroy();
       this.zupirusAiChat?.destroy();
+
+      this.quickPanelDrawer = new QuickPanelDrawer({
+        resolvePanel: (panelId) => this.panelLayout.ensureQuickPanel(panelId),
+        onAfterMountPanel: (panelId, panel) => {
+          const anyPanel = panel as unknown as { fetchData?: () => Promise<unknown>; refresh?: () => void };
+          if (typeof anyPanel.fetchData === 'function') {
+            void anyPanel.fetchData();
+          }
+          if (panelId === 'energy-complex') {
+            void this.dataLoader.loadMarkets();
+            void this.dataLoader.loadOilAnalytics();
+          } else if (panelId === 'polymarket') {
+            void this.dataLoader.loadPredictions();
+          } else if (panelId === 'supply-chain') {
+            void this.dataLoader.loadSupplyChain();
+          } else if (panelId === 'cii') {
+            void this.dataLoader.loadAllData();
+          }
+          void this.primeVisiblePanelData(false);
+        },
+        onToggleFullGrid: () => {
+          this.zupirusAiChat?.toggleMapOnlyMode();
+        },
+        isMapOnly: () => this.zupirusAiChat?.isMapOnlyMode() ?? true,
+      });
+
+      const headerEl = this.state.container.querySelector('.header');
+      if (headerEl) {
+        this.marketPulseBar = new MarketPulseBar(headerEl, {
+          onSelectPanel: (panelId) => {
+            void this.quickPanelDrawer?.openPanel(panelId);
+          },
+          onAskAiSymbol: (symLabel) => {
+            this.zupirusAiChat?.openAndAsk(
+              `Phân tích chuyên sâu & chấm điểm ${symLabel} lúc này theo toàn bộ dữ liệu live trên hệ thống`,
+            );
+          },
+          onToggleToolsMenu: (anchorEl) => {
+            this.quickPanelDrawer?.toggleMenu(anchorEl);
+          },
+        });
+      }
+
+      const executeAiAction = (action: ZupirusAiAction): void => {
+        if (this.state.isDestroyed) return;
+        switch (action.type) {
+          case 'open_quick_panel':
+            void this.quickPanelDrawer?.openPanel(action.panelId);
+            break;
+          case 'open_country_brief': {
+            const code = action.code.toUpperCase();
+            const cName = action.name || CountryIntelManager.resolveCountryName(code);
+            const centroid = getCountryCentroid(code, COUNTRY_ACTIVITY_BOUNDS);
+            if (centroid) {
+              this.state.map?.setCenter(centroid.lat, centroid.lon, 5);
+            }
+            void this.countryIntel.openCountryBriefByCode(code, cName).catch(() => {});
+            break;
+          }
+          case 'fly_to_country': {
+            const code = action.code.toUpperCase();
+            const centroid = getCountryCentroid(code, COUNTRY_ACTIVITY_BOUNDS);
+            if (centroid) {
+              this.state.map?.setCenter(centroid.lat, centroid.lon, 5);
+            } else {
+              const cName = action.name || CountryIntelManager.resolveCountryName(code);
+              void this.countryIntel.openCountryBriefByCode(code, cName).catch(() => {});
+            }
+            break;
+          }
+          case 'fly_to_chokepoint':
+            this.state.mapLayers.waterways = true;
+            this.state.map?.enableLayer('waterways');
+            this.state.map?.openChokepoint(action.id);
+            break;
+          case 'toggle_layer':
+            this.eventHandlers.applyMapLayerChange(
+              action.layer as keyof typeof this.state.mapLayers,
+              action.enabled,
+              'programmatic',
+            );
+            break;
+        }
+      };
+
       this.zupirusAiChat = new ZupirusAiChatWidget({
         getNews: () => this.state.allNews,
         getDashboardSummary: () => {
           const activePanels = Object.entries(this.state.panelSettings)
             .filter(([, cfg]) => cfg?.enabled)
             .map(([k]) => k);
-          return `Khung thời gian: ${this.state.currentTimeRange} | Số tin đã nạp: ${this.state.allNews.length} | Cụm tin AI: ${this.state.latestClusters.length} | Số bảng đang bật: ${activePanels.length}`;
+          return `Khung thời gian: ${this.state.currentTimeRange} | Số tin đã nạp: ${this.state.allNews.length} | Cụm tin AI: ${this.state.latestClusters.length} | Chế độ bản đồ: ${this.zupirusAiChat?.isMapOnlyMode() ? 'Map-First' : 'Grid'} | Bảng khả dụng: ${activePanels.length}`;
+        },
+        onExecuteAction: executeAiAction,
+        onOpenToolsMenu: (anchorEl) => {
+          this.quickPanelDrawer?.toggleMenu(anchorEl);
+        },
+        onMapModeChanged: (mapOnly) => {
+          if (!mapOnly) {
+            this.quickPanelDrawer?.closeDrawer();
+            this.panelLayout.mountEnabledDeferredPanels(8);
+            void this.primeVisiblePanelData(true);
+          }
         },
       });
     }
@@ -4061,6 +4165,10 @@ export class App {
     // downloading models or restarting for a destroyed app (#7779).
     this.localAiInitEpoch += 1;
     this.state.isDestroyed = true;
+    this.quickPanelDrawer?.destroy();
+    this.quickPanelDrawer = null;
+    this.marketPulseBar?.destroy();
+    this.marketPulseBar = null;
     this.zupirusAiChat?.destroy();
     this.zupirusAiChat = null;
     this.latestSearchAdsb = [];

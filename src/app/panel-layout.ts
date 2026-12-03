@@ -3428,6 +3428,13 @@ export class PanelLayoutManager implements AppModule {
   }
 
   private shouldMountPanelImmediately(key: string): boolean {
+    if (
+      typeof document !== 'undefined' &&
+      (document.body.classList.contains('wm-map-only') ||
+        document.documentElement.classList.contains('wm-map-only'))
+    ) {
+      return false;
+    }
     const config = this.ctx.panelSettings[key];
     if (!config?.enabled) return false;
     if (shouldDeferInitialPanelMount({
@@ -3439,6 +3446,59 @@ export class PanelLayoutManager implements AppModule {
     }
     this.initiallyMountedEnabledPanelCount += 1;
     return true;
+  }
+
+  public mountEnabledDeferredPanels(maxImmediate = 8): void {
+    let mounted = 0;
+    for (const [key, def] of this.deferredPanelMounts.entries()) {
+      if (mounted >= maxImmediate) break;
+      if (!def.mounted && this.ctx.panelSettings[key]?.enabled) {
+        if (this.mountDeferredPanel(key)) {
+          mounted += 1;
+        }
+      }
+    }
+  }
+
+  public async ensureQuickPanel(key: string): Promise<Panel | null> {
+    const cfg = this.ctx.panelSettings[key];
+    if (cfg && !cfg.enabled) {
+      cfg.enabled = true;
+    }
+    const existing = this.ctx.panels[key];
+    if (existing) {
+      existing.toggle(true);
+      return existing;
+    }
+    const panel = await this.loadRegisteredPanel(key);
+    if (!panel || this.ctx.isDestroyed) return null;
+
+    const deferred = this.deferredPanelMounts.get(key);
+    if (deferred && !deferred.mounted) {
+      deferred.observer?.disconnect();
+      deferred.observer = null;
+      if (deferred.retryTimer !== null) {
+        clearTimeout(deferred.retryTimer);
+        deferred.retryTimer = null;
+      }
+      this.clearDeferredOnlineListener(deferred);
+      const targetGrid = this.getPanelMountGrid(key) ?? (deferred.placeholder?.parentNode as HTMLElement | null);
+      if (targetGrid) {
+        this.mountPanelElement(targetGrid, key, panel, deferred.placeholder);
+      }
+      deferred.mounted = true;
+      deferred.placeholder = null;
+      this.deferredPanelMounts.delete(key);
+    } else if (!panel.getElement().parentNode) {
+      const grid = this.getPanelMountGrid(key) ?? document.getElementById('panelsGrid');
+      if (grid) {
+        this.mountPanelElement(grid, key, panel);
+      }
+    }
+
+    this.afterPanelMounted(key, panel);
+    panel.toggle(true);
+    return panel;
   }
 
   private insertInitialPanel(grid: HTMLElement, key: string, panel: Panel): void {

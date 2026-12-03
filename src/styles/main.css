@@ -32481,12 +32481,32 @@ body.playback-mode .analyst-floating-backdrop,
 }
 
 
-/* Full-width Map-only mode (default on Zupirus Finance Monitor) */
+/* ==========================================================================
+   Zupirus Command Center — Full-Width Map, Pulse Bar, Quick Drawer & AI Dock
+   ========================================================================== */
+
+/* Hide leftover WorldMonitor novelty / split-grid chrome globally or in map-only */
+.mission-preset-mount,
+.pizzint-indicator,
+.intel-findings-badge,
+.analyst-hud-dock,
+.analyst-mobile-strip,
+.pro-banner-slot {
+  display: none !important;
+}
+
 body.wm-map-only #panelsGrid,
 body.wm-map-only .panels-grid,
 body.wm-map-only #panelsBottomGrid,
 body.wm-map-only .panels-bottom-grid,
+body.wm-map-only .dashboard-navigation-row,
+body.wm-map-only .dashboard-tabs-mount,
+body.wm-map-only .dashboard-tabs-bar,
+body.wm-map-only .site-footer,
 body.wm-map-only .map-resize-handle,
+body.wm-map-only .map-width-resize-handle,
+body.wm-map-only .map-side-btn,
+body.wm-map-only .map-pin-btn,
 body.wm-map-only .map-divider {
   display: none !important;
 }
@@ -32496,22 +32516,122 @@ body.wm-map-only .main-content {
   display: flex !important;
   flex-direction: column !important;
   grid-template-columns: 1fr !important;
+  flex: 1 1 0 !important;
+  min-height: 0 !important;
   width: 100% !important;
   max-width: 100% !important;
+  overflow: hidden !important;
+  transition: width 0.2s ease;
 }
 
 body.wm-map-only #mapSection,
 body.wm-map-only .map-section {
   width: 100% !important;
   max-width: 100% !important;
-  flex: 1 1 auto !important;
-  height: calc(100vh - 108px) !important;
-  min-height: 540px !important;
+  flex: 1 1 0 !important;
+  height: 100% !important;
+  min-height: 0 !important;
   grid-column: 1 / -1 !important;
+  display: flex !important;
+  flex-direction: column !important;
 }
 
 body.wm-map-only #mapSection .map-container,
 body.wm-map-only .map-section .map-container {
-  height: calc(100% - 36px) !important;
-  min-height: 480px !important;
+  flex: 1 1 0 !important;
+  height: auto !important;
+  min-height: 0 !important;
+}
+
+/* Right-Sidebar Docked AI Workspace (desktop >= 960px) */
+@media (min-width: 960px) {
+  body.wm-ai-docked #main.main-content,
+  body.wm-ai-docked .zupirus-pulse-bar {
+    width: calc(100% - 420px) !important;
+    max-width: calc(100% - 420px) !important;
+  }
+}
+
+/* Top Market Pulse Bar */
+.zupirus-pulse-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  height: 34px;
+  padding: 0 12px;
+  background: var(--surface, #141414);
+  border-bottom: 1px solid var(--border, #2a2a2a);
+  font-size: 11.5px;
+  flex-shrink: 0;
+  z-index: 600;
+  transition: width 0.2s ease;
+}
+
+.zupirus-pulse-scroll {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.zupirus-pulse-scroll::-webkit-scrollbar {
+  display: none;
+}
+
+.zupirus-pulse-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 8px;
+  border-radius: 4px;
+  border: 1px solid var(--border, rgba(128,128,128,0.22));
+  background: rgba(128, 128, 128, 0.06);
+  color: var(--text);
+  white-space: nowrap;
+  cursor: pointer;
+  font-variant-numeric: tabular-nums;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+.zupirus-pulse-pill:hover {
+  border-color: #10b981;
+  background: rgba(16, 185, 129, 0.09);
+}
+
+/* Quick Panel Slide-Over Drawer */
+.zupirus-quick-drawer {
+  position: fixed;
+  top: 78px;
+  left: 12px;
+  width: min(500px, calc(100vw - 24px));
+  max-height: calc(100dvh - 92px);
+  display: flex;
+  flex-direction: column;
+  border-radius: 10px;
+  border: 1px solid var(--border, #2a2a2a);
+  background: var(--bg, #10141c);
+  box-shadow: 0 20px 56px rgba(0, 0, 0, 0.48);
+  z-index: 9975;
+  overflow: hidden;
+}
+.zupirus-quick-drawer[hidden] {
+  display: none !important;
+}
+.zupirus-quick-drawer-body {
+  flex: 1 1 auto;
+  overflow-y: auto;
+  min-height: 260px;
+}
+.zupirus-quick-drawer-body .panel {
+  border: none !important;
+  border-radius: 0 !important;
+  height: auto !important;
+  max-height: none !important;
+  display: flex !important;
+}
+.zupirus-quick-drawer-body .panel-close-btn,
+.zupirus-quick-drawer-body .panel-drag-handle {
+  display: none !important;
 }
