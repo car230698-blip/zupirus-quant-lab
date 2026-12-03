@@ -272,7 +272,7 @@ export class ZupirusAiChatWidget {
             </button>
             <button type="button" data-zchat-toggle="1" style="display:inline-flex;align-items:center;gap:8px;padding:10px 16px;border-radius:999px;border:1px solid rgba(16,185,129,0.55);background:linear-gradient(135deg,#065f46,#047857);color:#ffffff;font-size:13px;font-weight:700;box-shadow:0 8px 24px rgba(0,0,0,0.32);cursor:pointer;">
               <span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:#34d399;"></span>
-              <span>✦ Trợ lý AI Zupirus</span>
+              <span>✦ Trợ lý AI</span>
             </button>
           </div>`,
           'ZupirusAiChatWidget toggle dock',
@@ -324,7 +324,7 @@ export class ZupirusAiChatWidget {
             <div>
               <div style="font-size:13px;font-weight:700;color:var(--text);display:flex;align-items:center;gap:6px;">
                 <span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:#10b981;"></span>
-                Trợ lý AI Zupirus
+                Trợ lý AI
               </div>
               <div style="font-size:10px;color:var(--text-dim);">Kết nối live: ${newsCount} tin tức · Thị trường · Vĩ mô · Địa chính trị</div>
             </div>

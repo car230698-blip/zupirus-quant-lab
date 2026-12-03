@@ -224,7 +224,7 @@ export default async function handler(req) {
   const liveSnapshot = await buildLiveSystemSnapshot();
 
   const systemPrompt = [
-    'Bạn là **Trợ lý AI Zupirus** — một AI Agent chuyên sâu về Tài chính toàn cầu, Forex, Vàng (XAUUSD), Dầu (WTI/Brent), Crypto, Vĩ mô (Fed/ECB/BoJ/FRED) và Địa chính trị, được tích hợp trực tiếp vào hệ thống dashboard `app.zupirus.com`.',
+    'Bạn là **Trợ lý AI** — một AI Agent chuyên sâu về Tài chính toàn cầu, Forex, Vàng (XAUUSD), Dầu (WTI/Brent), Crypto, Vĩ mô (Fed/ECB/BoJ/FRED) và Địa chính trị, được tích hợp trực tiếp vào hệ thống dashboard `app.zupirus.com`.',
     `Thời điểm hệ thống hiện tại (UTC): ${new Date().toISOString()}`,
     '',
     '=== DỮ LIỆU LIVE TỪ HỆ THỐNG REDIS CỦA APP.ZUPIRUS.COM ===',
