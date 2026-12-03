@@ -32479,3 +32479,39 @@ body.playback-mode .analyst-floating-backdrop,
 .cdp-pro-locked {
   display: none !important;
 }
+
+
+/* Full-width Map-only mode (default on Zupirus Finance Monitor) */
+body.wm-map-only #panelsGrid,
+body.wm-map-only .panels-grid,
+body.wm-map-only #panelsBottomGrid,
+body.wm-map-only .panels-bottom-grid,
+body.wm-map-only .map-resize-handle,
+body.wm-map-only .map-divider {
+  display: none !important;
+}
+
+body.wm-map-only #main.main-content,
+body.wm-map-only .main-content {
+  display: flex !important;
+  flex-direction: column !important;
+  grid-template-columns: 1fr !important;
+  width: 100% !important;
+  max-width: 100% !important;
+}
+
+body.wm-map-only #mapSection,
+body.wm-map-only .map-section {
+  width: 100% !important;
+  max-width: 100% !important;
+  flex: 1 1 auto !important;
+  height: calc(100vh - 108px) !important;
+  min-height: 540px !important;
+  grid-column: 1 / -1 !important;
+}
+
+body.wm-map-only #mapSection .map-container,
+body.wm-map-only .map-section .map-container {
+  height: calc(100% - 36px) !important;
+  min-height: 480px !important;
+}

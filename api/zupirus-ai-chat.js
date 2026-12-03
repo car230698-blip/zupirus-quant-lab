@@ -11,6 +11,14 @@ const CONTEXT_KEYS = {
   etfFlows: 'market:etf-flows:v1',
   sectors: 'market:sectors:v2',
   macroSignals: 'economic:macro-signals:v1',
+  ecbFx: 'economic:ecb-fx-rates:v1',
+  econCalendar: 'economic:econ-calendar:v1',
+  energy: 'economic:energy:v1:all',
+  fredFedFunds: 'economic:fred:v1:FEDFUNDS:0',
+  fredDgs10: 'economic:fred:v1:DGS10:0',
+  fredDgs2: 'economic:fred:v1:DGS2:0',
+  fredUnrate: 'economic:fred:v1:UNRATE:0',
+  fredVix: 'economic:fred:v1:VIXCLS:0',
   predictions: 'prediction:markets-bootstrap:v1',
   correlations: 'correlation:cards-bootstrap:v1',
   iranEvents: 'conflict:iran-events:v1',
@@ -101,6 +109,51 @@ async function buildLiveSystemSnapshot() {
     const verdict = ms.verdict || ms.summary || '';
     const sigs = ms.signals ? JSON.stringify(ms.signals).slice(0, 400) : '';
     if (verdict || sigs) lines.push(`Tín hiệu vĩ mô / Bitcoin Market Conditions: verdict=${verdict} ${sigs}`);
+  }
+
+  // FRED key US macro rates
+  const fredParts = [];
+  for (const [label, key] of [
+    ['FedFunds', 'fredFedFunds'],
+    ['US10Y', 'fredDgs10'],
+    ['US2Y', 'fredDgs2'],
+    ['US Unemp', 'fredUnrate'],
+    ['VIX', 'fredVix'],
+  ]) {
+    const f = data[key];
+    const obs = Array.isArray(f?.observations) ? f.observations : (Array.isArray(f?.data) ? f.data : []);
+    const last = obs[obs.length - 1] || f?.latest;
+    const val = last?.value ?? f?.value;
+    if (val !== undefined && val !== null) fredParts.push(`${label}: ${val}${last?.date ? ` (${last.date})` : ''}`);
+  }
+  if (fredParts.length > 0) lines.push(`Chỉ số Vĩ mô Mỹ (FRED): ${fredParts.join(' | ')}`);
+
+  // ECB FX rates
+  if (data.ecbFx && typeof data.ecbFx === 'object') {
+    const rates = data.ecbFx.rates || data.ecbFx.latest?.rates || data.ecbFx;
+    if (rates && typeof rates === 'object') {
+      const fxPairs = ['USD', 'JPY', 'GBP', 'AUD', 'CAD', 'CHF', 'CNY']
+        .filter((c) => rates[c] !== undefined)
+        .map((c) => `EUR/${c}=${rates[c]}`);
+      if (fxPairs.length > 0) lines.push(`Tỷ giá FX (ECB): ${fxPairs.join(' | ')}`);
+    }
+  }
+
+  // Energy prices (EIA)
+  if (data.energy && typeof data.energy === 'object') {
+    const prices = Array.isArray(data.energy.prices) ? data.energy.prices : (Array.isArray(data.energy.items) ? data.energy.items : []);
+    if (prices.length > 0) {
+      lines.push(`Năng lượng (EIA): ${prices.slice(0, 6).map((p) => `${p.name || p.commodity}: ${p.price ?? p.value} ${p.unit || ''}`).join(' | ')}`);
+    }
+  }
+
+  // Economic calendar highlights
+  if (data.econCalendar) {
+    const evs = Array.isArray(data.econCalendar) ? data.econCalendar : (data.econCalendar.events || data.econCalendar.items || []);
+    if (evs.length > 0) {
+      const topEvs = evs.slice(0, 8).map((e) => `${e.country || ''} ${e.event || e.title || ''} (${e.date || e.time || ''}${e.actual !== undefined ? `, thực tế=${e.actual}` : ''}${e.forecast !== undefined ? `, dự báo=${e.forecast}` : ''})`);
+      lines.push(`Lịch kinh tế nổi bật: ${topEvs.join(' ; ')}`);
+    }
   }
 
   const s4 = summarizeRiskScores(data.riskScores);

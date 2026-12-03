@@ -59,6 +59,7 @@ export class ZupirusAiChatWidget {
   private readonly root: HTMLDivElement;
   private isOpen = false;
   private loading = false;
+  private mapOnly = true;
   private messages: ChatMessage[] = [];
   private draft = '';
 
@@ -68,8 +69,26 @@ export class ZupirusAiChatWidget {
     this.root.id = 'zupirusAiChatRoot';
     this.root.style.cssText = 'position:fixed;right:18px;bottom:18px;z-index:9990;font-family:inherit;';
 
+    try {
+      this.mapOnly = localStorage.getItem('wm_show_panels') !== '1';
+    } catch {
+      this.mapOnly = true;
+    }
+    this.applyMapOnlyMode();
+
     this.root.addEventListener('click', (e) => {
       const target = e.target as HTMLElement | null;
+      if (target?.closest('[data-zchat-mapmode]')) {
+        this.mapOnly = !this.mapOnly;
+        try {
+          localStorage.setItem('wm_show_panels', this.mapOnly ? '0' : '1');
+        } catch {
+          // ignore storage errors
+        }
+        this.applyMapOnlyMode();
+        this.render();
+        return;
+      }
       if (target?.closest('[data-zchat-toggle]')) {
         this.isOpen = !this.isOpen;
         this.render();
@@ -118,6 +137,15 @@ export class ZupirusAiChatWidget {
 
     document.body.appendChild(this.root);
     this.render();
+  }
+
+  private applyMapOnlyMode(): void {
+    if (typeof document === 'undefined') return;
+    document.body.classList.toggle('wm-map-only', this.mapOnly);
+    const triggerResize = () => window.dispatchEvent(new Event('resize'));
+    requestAnimationFrame(triggerResize);
+    setTimeout(triggerResize, 180);
+    setTimeout(triggerResize, 650);
   }
 
   private focusInput(): void {
@@ -238,11 +266,16 @@ export class ZupirusAiChatWidget {
       setTrustedHtml(
         this.root,
         trustedHtml(
-          `<button type="button" data-zchat-toggle="1" style="display:inline-flex;align-items:center;gap:8px;padding:10px 16px;border-radius:999px;border:1px solid rgba(16,185,129,0.55);background:linear-gradient(135deg,#065f46,#047857);color:#ffffff;font-size:13px;font-weight:700;box-shadow:0 8px 24px rgba(0,0,0,0.32);cursor:pointer;">
-            <span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:#34d399;"></span>
-            <span>✦ Trợ lý AI Zupirus</span>
-          </button>`,
-          'ZupirusAiChatWidget toggle button',
+          `<div style="display:inline-flex;align-items:center;gap:8px;">
+            <button type="button" data-zchat-mapmode="1" title="${this.mapOnly ? 'Hiện các bảng dữ liệu bên phải' : 'Thu gọn thành bản đồ toàn màn hình'}" style="display:inline-flex;align-items:center;gap:6px;padding:9px 13px;border-radius:999px;border:1px solid var(--border);background:var(--bg, #11161f);color:var(--text);font-size:12px;font-weight:600;box-shadow:0 6px 18px rgba(0,0,0,0.22);cursor:pointer;">
+              <span>${this.mapOnly ? '◫ Hiện bảng' : '🗺 Bản đồ full'}</span>
+            </button>
+            <button type="button" data-zchat-toggle="1" style="display:inline-flex;align-items:center;gap:8px;padding:10px 16px;border-radius:999px;border:1px solid rgba(16,185,129,0.55);background:linear-gradient(135deg,#065f46,#047857);color:#ffffff;font-size:13px;font-weight:700;box-shadow:0 8px 24px rgba(0,0,0,0.32);cursor:pointer;">
+              <span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:#34d399;"></span>
+              <span>✦ Trợ lý AI Zupirus</span>
+            </button>
+          </div>`,
+          'ZupirusAiChatWidget toggle dock',
         ),
       );
       return;
