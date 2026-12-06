@@ -18,9 +18,7 @@ delete process.env.WS_RELAY_URL;
 const { createLocalApiServer, __testing__ } = await import('./local-api-server.mjs');
 
 test('bundles the shared LLM health provider registry with the sidecar (#7126)', () => {
-  const config = JSON.parse(readFileSync(new URL('../tauri.conf.json', import.meta.url), 'utf8'));
   const dockerfile = readFileSync(new URL('../../Dockerfile', import.meta.url), 'utf8');
-  assert.ok(config.bundle.resources.includes('../shared/llm-health-providers.js'));
   assert.match(
     dockerfile,
     /COPY --from=builder \/app\/shared\/llm-health-providers\.js \.\/shared\/llm-health-providers\.js/,
@@ -31,9 +29,7 @@ test('bundles the shared LLM health provider registry with the sidecar (#7126)',
 // api/_user-api-key.js imports ../shared/desktop-key-access.js, so every route
 // that validates a user API key needs it shipped next to api/ (#9906).
 test('ships the shared desktop key access module with the sidecar (#9906)', () => {
-  const config = JSON.parse(readFileSync(new URL('../tauri.conf.json', import.meta.url), 'utf8'));
   const dockerfile = readFileSync(new URL('../../Dockerfile', import.meta.url), 'utf8');
-  assert.ok(config.bundle.resources.includes('../shared/desktop-key-access.js'));
   assert.match(
     dockerfile,
     /COPY --from=builder \/app\/shared\/desktop-key-access\.js \.\/shared\/desktop-key-access\.js/,
@@ -5104,9 +5100,7 @@ test('the nginx config the Docker image installs forwards the browser authority 
 });
 
 test('ships the self-host relay path mirror with the sidecar', () => {
-  const config = JSON.parse(readFileSync(new URL('../tauri.conf.json', import.meta.url), 'utf8'));
   const dockerfile = readFileSync(new URL('../../Dockerfile', import.meta.url), 'utf8');
-  assert.ok(config.bundle.resources.includes('../shared/selfhost-relay-paths.js'));
   assert.match(
     dockerfile,
     /COPY --from=builder \/app\/shared\/selfhost-relay-paths\.js \.\/shared\/selfhost-relay-paths\.js/,

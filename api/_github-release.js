@@ -10,7 +10,7 @@ const CACHE_KEY = 'github:latest-release:v1';
 const CACHE_TTL_SECONDS = 300;
 
 export async function fetchLatestRelease(userAgent, timeoutMs = 5000) {
-  // Redis is a load shield, not a dependency: /api/version and /api/download are
+  // Redis is a load shield, not a dependency: /api/version is
   // public and must keep answering when the cache is down or unconfigured.
   try {
     const cached = await readRawJsonFromUpstash(CACHE_KEY);
@@ -19,12 +19,7 @@ export async function fetchLatestRelease(userAgent, timeoutMs = 5000) {
     // fall through to the live fetch
   }
 
-  // Bounded, and degraded to null on failure: this is the one third-party
-  // call on two public routes, and untimed it held the function until the
-  // platform's 300s wall instead of failing fast to the callers' documented
-  // degraded paths (/api/version -> 502, /api/download -> releases-page
-  // redirect) (#7211). The Redis read above and every sibling upstash call
-  // were already bounded; this was the gap.
+  // Bound the third-party request so /api/version can return 502 promptly.
   let res;
   try {
     res = await fetch(RELEASES_URL, {

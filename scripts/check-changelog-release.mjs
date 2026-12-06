@@ -6,7 +6,7 @@ import { readFileSync, realpathSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-export const CHANGELOG_FILES = ['CHANGELOG.md', 'docs/changelog.mdx', 'docs/zh/changelog.mdx'];
+export const CHANGELOG_FILES = ['CHANGELOG.md'];
 
 const escapeRegExp = (value) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 

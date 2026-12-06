@@ -2597,7 +2597,7 @@ export class EventHandlerManager implements AppModule {
           if (this.ctx.isDestroyed) return;
           // The verdict can flip back while the chunk is in flight (sign-out
           // mid-load); the locked control winning is the safe resolution.
-          if (lockedControl) {
+          if (!isUnlocked) {
             panel.getElement().style.display = 'none';
             return;
           }
@@ -2617,6 +2617,13 @@ export class EventHandlerManager implements AppModule {
       const authState = getAuthState();
       const verdict = evaluateExportGate(authState);
       if (verdict.locked) {
+        if (!isClerkAuthEnabled()) {
+          isUnlocked = false;
+          removeLockedControl();
+          const panel = this.ctx.exportPanel?.getElement();
+          if (panel) panel.style.display = 'none';
+          return;
+        }
         showLocked(exportLockToGateReason(verdict.reason));
         return;
       }

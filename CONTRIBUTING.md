@@ -135,7 +135,7 @@ npm run typecheck
 # Run tests
 npm run test:related       # Data tests the branch's changes can reach
 npm run test:data          # All data integrity tests (CI runs these on every push)
-npm run test:e2e:full      # Playwright end-to-end tests (full variant)
+npm run test:e2e           # Playwright end-to-end tests (Finance web)
 
 # Production build (per variant)
 npm run build              # full
@@ -434,12 +434,7 @@ Use a descriptive title that summarizes the change:
 
 ### Cutting a release
 
-User-facing changes go under `Unreleased` in three files kept in step: `CHANGELOG.md`, `docs/changelog.mdx` (the public changelog and its RSS feed) and its Chinese copy `docs/zh/changelog.mdx`.
-
-The PR that bumps the version (`npm run version:sync` after editing `package.json`) also cuts the release in all three files:
-
-1. Move the `Unreleased` entries, unedited, under a new dated heading: `## [2.12.0] - 2026-12-01` in `CHANGELOG.md`, and `<Update label="v2.12.0 - December 01, 2026" description="v2.12.0">` in both `.mdx` files. Keep the `Unreleased` block for the next entries; in the `.mdx` files it holds the line "No changes since the latest release yet." until one lands.
-2. Run `npm run changelog:check`. It fails when any of the three files lacks a dated heading for the `package.json` version. `npm run version:check` (pre-push and the release build) and the `desktop-config` CI job run it too.
+Record user-facing changes under `Unreleased` in `CHANGELOG.md`. When updating the version in `package.json`, move those entries under a dated heading such as `## [2.12.0] - 2026-12-01` and keep the `Unreleased` section for future changes. Run `npm run version:check` to verify the heading.
 
 ## AI-Assisted Development
 

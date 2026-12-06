@@ -6646,9 +6646,6 @@
       "status": "excluded",
       "references": [
         {
-          "path": "api/download.js"
-        },
-        {
           "path": "api/health.js"
         },
         {

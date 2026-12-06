@@ -61,7 +61,6 @@ export const STEPS = [
   ['legal digests', [NODE, 'scripts/legal-digests.mjs']],
   ['legal PDFs', [NODE, 'scripts/build-legal-pdfs.mjs']],
   ['story phase fading study', [NODE, 'scripts/study-story-phase-fading.mjs']],
-  ['desktop version', [NODE, 'scripts/sync-desktop-version.mjs']],
 ];
 
 function run([cmd, ...args], flag) {

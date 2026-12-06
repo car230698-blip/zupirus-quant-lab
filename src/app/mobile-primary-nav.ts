@@ -94,6 +94,7 @@ export class MobilePrimaryNav {
     menu.classList.remove('open');
     overlay.classList.remove('open');
     this.menuTrap?.deactivate();
+    menu.inert = true;
     const sheetOpen = document.getElementById('regionBottomSheet')?.classList.contains('open');
     if (!sheetOpen) document.body.style.overflow = '';
     if (origin === 'control') overlayHistory.close('menu');
@@ -256,6 +257,7 @@ export class MobilePrimaryNav {
     if (this.menuOpenFrame !== null) cancelAnimationFrame(this.menuOpenFrame);
     this.menuOpenFrame = requestAnimationFrame(() => {
       this.menuOpenFrame = null;
+      menu.inert = false;
       menu.classList.add('open');
       this.menuTrap ??= createFocusTrap(menu);
       this.menuTrap.activate();
@@ -274,6 +276,7 @@ export class MobilePrimaryNav {
     if (this.regionOpenFrame !== null) cancelAnimationFrame(this.regionOpenFrame);
     this.regionOpenFrame = requestAnimationFrame(() => {
       this.regionOpenFrame = null;
+      sheet.inert = false;
       sheet.classList.add('open');
       this.regionTrap ??= createFocusTrap(sheet);
       this.regionTrap.activate();
@@ -296,6 +299,7 @@ export class MobilePrimaryNav {
     sheet.classList.remove('open');
     backdrop.classList.remove('open');
     this.regionTrap?.deactivate();
+    sheet.inert = true;
     document.body.style.overflow = '';
     if (origin === 'control') overlayHistory.close('region');
   }

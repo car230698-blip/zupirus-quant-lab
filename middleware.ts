@@ -99,7 +99,6 @@ const UNBOUNDED_DASHBOARD_ROOT_QUERY_KEYS = ['lat', 'lon', 'zoom'] as const;
 //   keyless, advertised as service-meta in /.well-known/api-catalog). Agents
 //   evaluating the product are a primary audience; an agent-journey run (#4854)
 //   got 403 here and concluded the endpoint didn't exist.
-// - /api/download.md: curated static markdown twin of GET /api/download.
 //   Kept on the exact allowlist so a future glob refactor cannot drop the
 //   sampled URL. Other GET/HEAD /api/**/*.md twins pass only for AI crawlers
 //   or when their sibling is on this list (isMarkdownTwinBypass() below); a
@@ -111,7 +110,6 @@ const PUBLIC_API_PATHS = new Set([
   '/api/internal/brief-why-matters',
   '/api/llms.txt',
   '/api/product-catalog',
-  '/api/download.md',
 ]);
 
 function isMarkdownTwinBypass(pathname: string, method: string, ua: string): boolean {

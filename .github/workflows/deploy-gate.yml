@@ -16,7 +16,7 @@ run-name: Deploy Gate ${{ github.event.workflow_run.head_sha || github.event.inp
 
 on:
   workflow_run:
-    workflows: ["Test", "Typecheck", "Lint Code", "Security Audit", "Stacked Merge Guard", "Proto Generation Check"]
+    workflows: ["Test", "Finance Web", "Typecheck", "Lint Code", "Security Audit", "Stacked Merge Guard", "Proto Generation Check"]
     types: [completed]
   schedule:
     - cron: "*/30 * * * *"
@@ -46,7 +46,7 @@ env:
   REPO: ${{ github.repository }}
   # The workflow_run list above, for the evaluation's in-flight check.
   # tests/ci-workflow-coverage.test.mts keeps the two identical.
-  GATED_WORKFLOWS: Test,Typecheck,Lint Code,Security Audit,Stacked Merge Guard,Proto Generation Check
+  GATED_WORKFLOWS: Test,Finance Web,Typecheck,Lint Code,Security Audit,Stacked Merge Guard,Proto Generation Check
 
 jobs:
   evaluate-direct:

@@ -56,6 +56,9 @@ for (const viewport of [{ width: 1440, height: 900 }, { width: 390, height: 844 
           snapshotStatus: 'partial',
         } });
       }
+      if (url.pathname === '/api/product-catalog') {
+        return route.fulfill({ json: { tiers: [{ id: 'pro_business' }] } });
+      }
       if (url.pathname.startsWith('/api/')) return route.fulfill({ status: 503, json: {} });
       return route.continue();
     });
@@ -71,7 +74,11 @@ for (const viewport of [{ width: 1440, height: 900 }, { width: 390, height: 844 
     await expect(page).toHaveURL((url) => url.origin === baseURL && url.pathname === '/dashboard');
     await expect(page.locator('.auth-header-widget, .cl-modal')).toHaveCount(0);
     if (viewport.width < 768) {
+      await expect(page.locator('#mobileMenu')).toHaveAttribute('inert', '');
+      await expect(page.locator('#regionBottomSheet')).toHaveAttribute('inert', '');
       await page.locator('[data-mobile-tab="more"]').click();
+      await expect(page.locator('#mobileMenu')).not.toHaveAttribute('inert');
+      await expect(page.locator('#mobileMenu a[href$="/pro#pricing"]')).toHaveCount(0);
       await expect(page.locator('#mobileAuthFallback')).toHaveCount(0);
       await page.locator('#mobileMenuSettings').click();
     } else {
@@ -80,7 +87,11 @@ for (const viewport of [{ width: 1440, height: 900 }, { width: 390, height: 844 
     await expect(page.locator('[data-settings-home]')).toBeVisible();
     await expect(page.locator('[data-settings-nav="display"]')).toBeVisible();
     await expect(page.locator('[data-settings-signin], [data-settings-nav="account"]')).toHaveCount(0);
+    await page.locator('[data-settings-nav="ai"]').click();
+    await expect(page.locator('#us-cloud-label')).toBeVisible();
+    await expect(page.locator('.ai-flow-cta-link, .export-locked-cta')).toHaveCount(0);
     await page.locator('.unified-settings-close').click();
+    if (viewport.width < 768) await expect(page.locator('#mobileMenu')).toHaveAttribute('inert', '');
     await expect(page.locator('#footerDownloadMount, .site-footer-download-link')).toHaveCount(0);
     await market.click();
     const gold = page.locator('[data-pulse-panel="gold-intelligence"]');
