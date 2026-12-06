@@ -40,9 +40,7 @@
 // off). Each round the patterns were widened and the class declared closed;
 // each time the next round found another token. Enumerating TypeScript's
 // receiver syntax by hand is the whack-a-mole, and the parser already does it
-// exactly — so the parser does it. Switching also found three REAL
-// dereferences the regex never saw, all `(localStorage as unknown as {…})`
-// casts in `followed-only-chip.ts`.
+// exactly — so the parser does it.
 //
 // Note what a green run does and does not mean. It means "no NEW dereference
 // outside `safe-storage.ts`, and the recorded legacy population still matches
@@ -311,7 +309,6 @@ export const LEGACY_RAW_LOCAL_STORAGE = [
   'src/services/trending-keywords.ts :: localStorage.<member> x2',
   'src/services/webcams/pinned-store.ts :: localStorage.<member> x2',
   'src/services/widget-store.ts :: localStorage.<member> x4',
-  'src/utils/followed-only-chip.ts :: localStorage.<member> x7',
   'src/utils/index.ts :: localStorage.<member> x2',
   'src/utils/panel-storage.ts :: localStorage.<member> x3',
   'src/utils/theme-manager.ts :: localStorage.<member> x3',

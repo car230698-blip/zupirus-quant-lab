@@ -18,11 +18,8 @@
  *   with this country code via routing param or query string. See plan
  *   U8 R9.
  *
- * Pattern: `{ html, attach } → teardown`, mirroring
- *   `src/utils/follow-button.ts`
- *   `src/utils/followed-only-chip.ts`
- * so the host element owns the placement and this helper owns the
- * innerHTML + listener lifecycle inside that host.
+ * As in `src/utils/follow-button.ts`, the host places the HTML and this
+ * helper attaches and tears down the listeners.
  */
 
 import {
