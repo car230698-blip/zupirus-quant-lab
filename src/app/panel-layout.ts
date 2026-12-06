@@ -1663,7 +1663,6 @@ export class PanelLayoutManager implements AppModule {
         <span class="site-footer-meta">
           <span class="site-footer-version">v${__APP_VERSION__}</span>
           <span class="site-footer-copy">&copy; ${new Date().getFullYear()} World Monitor</span>
-          ${this.ctx.isDesktopApp ? '' : `<span id="footerDownloadMount"></span>`}
         </span>
       </footer>
     `, "legacy direct innerHTML migration"));

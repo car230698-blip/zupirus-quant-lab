@@ -813,6 +813,7 @@ jobs:
             console.log(`sidecar handler bundles ok: ${domains.length} domains`);
           '
       - name: Desktop build env parity (#5905)
+        if: hashFiles('src-tauri/tauri.conf.json') != ''
         # Twin of the desktop-config leg: here it fires when src/ gains a new
         # import.meta.env.VITE_ read (code=true), forcing the author to
         # classify it for desktop builds before it can silently miss them.
@@ -1007,6 +1008,7 @@ jobs:
           bash -n scripts/prefetch-appimage-tools.sh
           bash -n scripts/fetch-with-retry.sh
       - name: Desktop build env parity (#5905)
+        if: hashFiles('src-tauri/tauri.conf.json') != ''
         # A VITE_ key missing from the Tauri build steps silently disables the
         # capability in every shipped build (sign-in, Pro, Cyber Threats were
         # all dark this way). Also runs in `unit`: this leg is the one that

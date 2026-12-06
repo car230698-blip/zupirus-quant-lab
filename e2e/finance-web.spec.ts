@@ -64,6 +64,7 @@ for (const viewport of [{ width: 1440, height: 900 }, { width: 390, height: 844 
     const openPanel = page.locator('[data-finance-open-panel]');
 
     await expect(map).toBeVisible();
+    await expect(page.locator('#footerDownloadMount, .site-footer-download-link')).toHaveCount(0);
     await market.click();
     const gold = page.locator('[data-pulse-panel="gold-intelligence"]');
     await expect(gold).toBeVisible();
