@@ -42,11 +42,11 @@ type ClerkInstance = Clerk;
 type ClerkSession = NonNullable<ClerkInstance['session']>;
 
 function readPublishableKey(): string | undefined {
-  try {
-    return import.meta.env.VITE_CLERK_PUBLISHABLE_KEY;
-  } catch {
+  // The dashboard is public. Only the standalone MCP consent page opts in.
+  if (typeof document === 'undefined' || !document.documentElement.hasAttribute('data-clerk-auth')) {
     return undefined;
   }
+  return import.meta.env.VITE_CLERK_PUBLISHABLE_KEY;
 }
 
 const PUBLISHABLE_KEY = readPublishableKey();

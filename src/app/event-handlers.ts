@@ -123,6 +123,7 @@ import { t } from '@/services/i18n';
 import { getPanelDisplayName } from '@/services/panel-display-name';
 import { TvModeController } from '@/services/tv-mode';
 import { getAuthState, subscribeAuthState } from '@/services/auth-state';
+import { isClerkAuthEnabled } from '@/services/clerk';
 import { hasEmbedAccessForAccount, isEntitled, onEntitlementChange } from '@/services/entitlements';
 import { evaluateAvailableExportFormats, evaluateExportGate, exportLockToGateReason } from '@/services/gates/export';
 import { primeExportGateActivation } from '@/services/gates/export-resolver';
@@ -2780,6 +2781,7 @@ export class EventHandlerManager implements AppModule {
   }
 
   setupAuthWidget(): void {
+    if (!isClerkAuthEnabled()) return;
     const modal = new AuthLauncher();
     this.ctx.authModal = modal;
 

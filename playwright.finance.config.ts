@@ -18,7 +18,11 @@ export default defineConfig({
   webServer: {
     command: `npm run dev -- --host ${host} --port ${port} --strictPort`,
     url: `${baseURL}/dashboard`,
-    env: { VITE_E2E: '1', WM_E2E_OFFLINE: '1' },
+    env: {
+      VITE_E2E: '1',
+      WM_E2E_OFFLINE: '1',
+      VITE_CLERK_PUBLISHABLE_KEY: `pk_test_${Buffer.from('clerk.zupirus.test$').toString('base64')}`,
+    },
     reuseExistingServer: false,
   },
 });

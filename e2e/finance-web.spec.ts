@@ -29,6 +29,10 @@ for (const viewport of [{ width: 1440, height: 900 }, { width: 390, height: 844 
     const errors: string[] = [];
     page.on('pageerror', (error) => errors.push(error.message));
     const questions: string[] = [];
+    const clerkRequests: string[] = [];
+    page.on('request', (request) => {
+      if (new URL(request.url()).hostname === 'clerk.zupirus.test') clerkRequests.push(request.url());
+    });
     await page.route('**/*', async (route) => {
       const url = new URL(route.request().url());
       if (url.origin !== baseURL) return route.abort();
@@ -64,6 +68,19 @@ for (const viewport of [{ width: 1440, height: 900 }, { width: 390, height: 844 
     const openPanel = page.locator('[data-finance-open-panel]');
 
     await expect(map).toBeVisible();
+    await expect(page).toHaveURL((url) => url.origin === baseURL && url.pathname === '/dashboard');
+    await expect(page.locator('.auth-header-widget, .cl-modal')).toHaveCount(0);
+    if (viewport.width < 768) {
+      await page.locator('[data-mobile-tab="more"]').click();
+      await expect(page.locator('#mobileAuthFallback')).toHaveCount(0);
+      await page.locator('#mobileMenuSettings').click();
+    } else {
+      await page.locator('#unifiedSettingsBtn').click();
+    }
+    await expect(page.locator('[data-settings-home]')).toBeVisible();
+    await expect(page.locator('[data-settings-nav="display"]')).toBeVisible();
+    await expect(page.locator('[data-settings-signin], [data-settings-nav="account"]')).toHaveCount(0);
+    await page.locator('.unified-settings-close').click();
     await expect(page.locator('#footerDownloadMount, .site-footer-download-link')).toHaveCount(0);
     await market.click();
     const gold = page.locator('[data-pulse-panel="gold-intelligence"]');
@@ -93,6 +110,7 @@ for (const viewport of [{ width: 1440, height: 900 }, { width: 390, height: 844 
     await suggestion.click();
     await expect(drawer).toBeVisible();
     expect(questions).toEqual(['Phân tích vàng']);
+    expect(clerkRequests).toEqual([]);
     expect(errors).toEqual([]);
   });
 }

@@ -10,7 +10,7 @@ Zupirus Finance is a web dashboard for forex, commodities, macro releases, and t
 
 ## Run the Finance dashboard
 
-This repository ships Zupirus Finance as a browser application.
+This repository ships Zupirus Finance as a browser application. Open the dashboard and its local settings without an account.
 
 Use Node.js 24. Install dependencies and start the development server.
 
