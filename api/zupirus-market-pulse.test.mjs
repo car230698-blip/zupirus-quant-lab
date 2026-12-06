@@ -53,6 +53,7 @@ test('Market Pulse preserves spot, percentage units and exact calendar times', a
   assert.equal(spot.asOf, asOf.toISOString());
   const euro = payload.tickers.find((item) => item.id === 'EURUSD');
   assert.ok(Math.abs(euro.changePct - 0.8333333333) < 0.00001);
+  assert.equal(payload.calendarStatus, 'ok');
   assert.equal(payload.nextEvent.timestamp, new Date(releaseAt).toISOString());
 });
 
@@ -121,6 +122,31 @@ test('Market Pulse preserves provider time, daily precision and yield basis poin
   assert.equal(byId.US10Y.changeBps, 5);
   assert.ok(Math.abs(byId.US10Y.changePct - 1.25) < 0.00001);
   assert.equal(payload.updatedAt, byId.BTC.asOf);
+});
+
+test('Market Pulse distinguishes a missing calendar from a loaded empty calendar when quotes are available', async (t) => {
+  let calendarResult = { error: 'Redis read failed' };
+  mockRedis(t, (commands) => Response.json(commands.map(([, key]) => {
+    if (key === 'economic:econ-calendar:v1') return calendarResult;
+    if (key === 'market:commodities-bootstrap:v1') {
+      return { result: JSON.stringify({ quotes: [{ symbol: 'XAUUSD', price: 2081 }] }) };
+    }
+    return { result: null };
+  })));
+
+  for (const [result, status] of [
+    [calendarResult, 'unavailable'],
+    [{ result: null }, 'unavailable'],
+    [{ result: JSON.stringify({ events: [] }) }, 'ok'],
+  ]) {
+    calendarResult = result;
+    const response = await marketPulse(request());
+    assert.equal(response.status, 200);
+    const payload = await response.json();
+    assert.equal(payload.calendarStatus, status);
+    assert.equal(payload.tickers[0].id, 'XAUUSD');
+    assert.deepEqual(payload.upcomingEvents, []);
+  }
 });
 
 test('Market Pulse reports Redis outages without a fresh data timestamp', async (t) => {

@@ -111,6 +111,7 @@ export default async function handler(req) {
   const batch = await readJsonBatchFromUpstashWithStatus(PULSE_KEYS, 3_500, true);
   const [commodities, goldExtended, stocks, crypto, ecbFx, fredDgs10, fredVix, macroSignals, econCalendar] =
     batch.map((result) => result.value);
+  const calendarStatus = Array.isArray(econCalendar?.events) ? 'ok' : 'unavailable';
 
   const nowMs = Date.now();
   const commList = extractQuotesArray(commodities);
@@ -186,6 +187,7 @@ export default async function handler(req) {
       regime,
       nextEvent,
       upcomingEvents,
+      calendarStatus,
       updatedAt,
       generatedAt: new Date(nowMs).toISOString(),
       status,

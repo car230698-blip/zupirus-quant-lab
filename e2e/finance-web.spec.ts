@@ -23,6 +23,38 @@ test('Vite routes Finance requests to the same API handlers', async ({ request }
   expect(await chat.json()).toEqual({ error: 'empty_messages' });
 });
 
+test('Finance calendar distinguishes a source outage from an empty schedule', async ({ page, baseURL }) => {
+  let calendarStatus = 'unavailable';
+  await page.route('**/*', async (route) => {
+    const url = new URL(route.request().url());
+    if (url.origin !== baseURL) return route.abort();
+    if (url.pathname === '/api/market-pulse') {
+      return route.fulfill({ json: {
+        status: 'partial',
+        tickers: [{
+          id: 'XAUUSD', symbol: 'XAUUSD', label: 'XAU/USD', price: 2081,
+          panelId: 'gold-intelligence', source: 'Nguồn kiểm thử',
+        }],
+        upcomingEvents: [],
+        nextEvent: null,
+        calendarStatus,
+      } });
+    }
+    if (url.pathname.startsWith('/api/')) return route.fulfill({ status: 503, json: {} });
+    return route.continue();
+  });
+
+  await page.goto('/dashboard');
+  const calendar = page.locator('[data-finance-view="calendar"]');
+  await calendar.click();
+  await expect(page.getByText('Lịch kinh tế đang gián đoạn')).toBeVisible();
+
+  calendarStatus = 'ok';
+  await page.reload();
+  await calendar.click();
+  await expect(page.getByText('Chưa có sự kiện sắp tới')).toBeVisible();
+});
+
 for (const viewport of [{ width: 1440, height: 900 }, { width: 390, height: 844 }]) {
   test(`Finance navigation and AI at ${viewport.width} × ${viewport.height}`, async ({ page, baseURL }) => {
     await page.setViewportSize(viewport);

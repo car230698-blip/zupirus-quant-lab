@@ -29,6 +29,7 @@ interface PulseData {
   tickers: PulseTicker[];
   nextEvent: PulseEvent | null;
   upcomingEvents?: PulseEvent[];
+  calendarStatus?: 'ok' | 'unavailable';
   status: 'ok' | 'partial' | 'unavailable';
 }
 
@@ -308,7 +309,8 @@ export class MarketPulseBar {
     this.eventList.replaceChildren(...items);
     this.eventList.hidden = items.length === 0;
     this.noEvents.hidden = items.length > 0;
-    this.noEvents.textContent = this.unavailable ? 'Lịch kinh tế đang gián đoạn'
+    const calendarUnavailable = this.unavailable || this.data?.calendarStatus === 'unavailable';
+    this.noEvents.textContent = calendarUnavailable ? 'Lịch kinh tế đang gián đoạn'
       : this.data ? 'Chưa có sự kiện sắp tới' : 'Đang tải lịch kinh tế…';
   }
 
