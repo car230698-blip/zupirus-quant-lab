@@ -859,7 +859,7 @@ export class App {
     this.cachedModeBannerEl = null;
   }
 
-  private async primeVisiblePanelData(forceAll = false): Promise<void> {
+  private async primeVisiblePanelData(forceAll = false, panelId?: string): Promise<void> {
     const tasks: Promise<unknown>[] = [];
     const now = Date.now();
     const primeTask = (key: string, task: () => Promise<unknown>): void => {
@@ -887,13 +887,13 @@ export class App {
       tasks.push(wrapped);
     };
 
-    const shouldPrime = (id: string): boolean => forceAll || this.isPanelNearViewport(id);
-    const shouldPrimeAny = (ids: string[]): boolean => forceAll || this.isAnyPanelNearViewport(ids);
+    const shouldPrime = (id: string): boolean => panelId ? id === panelId : forceAll || this.isPanelNearViewport(id);
+    const shouldPrimeAny = (ids: string[]): boolean => panelId ? ids.includes(panelId) : forceAll || this.isAnyPanelNearViewport(ids);
 
     // Every layout read for this pass happens here, before any gate can enter a
     // loader that writes DOM. `forceAll` skips the gates entirely, so it needs no
     // reads at all.
-    if (!forceAll) this.primeViewportNearCache();
+    if (!forceAll && !panelId) this.primeViewportNearCache();
 
     if (shouldPrime('service-status')) {
       const panel = this.state.panels['service-status'] as any | undefined;
@@ -1092,6 +1092,9 @@ export class App {
     // unconditionally on every page load.
     if (shouldPrime('supply-chain')) {
       primeTask('supplyChain', () => this.dataLoader.loadSupplyChain());
+    }
+    if (panelId === 'cii') {
+      primeTask('cii', () => this.dataLoader.loadCiiPanel());
     }
     if (shouldPrime('china-corridors')) {
       primeTask('chinaCorridors', () => this.dataLoader.loadChinaCorridors({ skipIfPopulated: true }));
@@ -1872,7 +1875,7 @@ export class App {
       initialUrlState,
       // Capture arrival URL eligibility before PanelLayoutManager (checkout return)
       // and Phase 3 URL-intent helpers strip query params or #orbital fragments.
-      initialMissionPromptUrlEligible: isMissionPromptUrlEligible(window.location.search, {
+      initialMissionPromptUrlEligible: SITE_VARIANT !== 'finance' && isMissionPromptUrlEligible(window.location.search, {
         pathname: window.location.pathname,
         hash: window.location.hash,
       }),
@@ -3334,11 +3337,9 @@ export class App {
       this.quickPanelDrawer = new QuickPanelDrawer({
         resolvePanel: (panelId) => this.panelLayout.ensureQuickPanel(panelId),
         onAfterMountPanel: (panelId) => {
-          if (panelId === 'cii') {
-            void this.dataLoader.loadAllData();
-          }
-          void this.primeVisiblePanelData(false);
+          void this.primeVisiblePanelData(false, panelId);
         },
+        onAfterRestorePanel: (panel) => this.panelLayout.restoreQuickPanelToGrid(panel),
         onToggleFullGrid: () => {
           this.zupirusAiChat?.toggleMapOnlyMode();
         },
@@ -3352,6 +3353,16 @@ export class App {
       };
       if (headerEl) {
         this.marketPulseBar = new MarketPulseBar(headerEl, {
+          onSelectView: (view) => {
+            this.quickPanelDrawer?.closeMenu();
+            this.quickPanelDrawer?.closeDrawer(false);
+            if (view === 'map') {
+              this.zupirusAiChat?.close(false);
+              if (!this.zupirusAiChat?.isMapOnlyMode()) this.zupirusAiChat?.toggleMapOnlyMode();
+            } else if (isCompactViewport()) {
+              this.zupirusAiChat?.close(false);
+            }
+          },
           onSelectPanel: (panelId, trigger) => {
             closeCompactChat();
             void this.quickPanelDrawer?.openPanel(panelId, trigger);
@@ -3434,7 +3445,7 @@ export class App {
           if (!mapOnly) {
             this.quickPanelDrawer?.closeDrawer(false);
             this.panelLayout.mountEnabledDeferredPanels(8);
-            void this.primeVisiblePanelData(true);
+            this.handleViewportPrime();
           }
         },
       });

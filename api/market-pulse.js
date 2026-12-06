@@ -2,10 +2,9 @@ import { jsonResponse } from './_json-response.js';
 import { readJsonBatchFromUpstashWithStatus } from './_upstash-json.js';
 import {
   asIsoTimestamp,
-  eventReleaseTimestamp,
   extractQuotesArray,
-  getCalendarEventDate,
   getEcbChangePct,
+  getUpcomingMarketEvents,
   normalizeMarketNumber,
 } from './_zupirus-market-data.js';
 
@@ -32,8 +31,12 @@ function normalizeQuote(quote, defaultSource) {
   const price = normalizeMarketNumber(quote?.price ?? quote?.current_price ?? quote?.regularMarketPrice ?? quote?.value);
   if (price === null || price <= 0) return null;
   const declaredSource = quote.priceSource ?? quote.source;
-  const asOf = [quote.priceAt, quote.asOf, quote.regularMarketTime, quote.lastTradeAt, quote.last_updated,
+  const observedAt = [quote.priceAt, quote.asOf, quote.regularMarketTime, quote.lastTradeAt, quote.last_updated,
     quote.observationDate, quote.date].map(asIsoTimestamp).find(Boolean) ?? null;
+  // The Alpha Vantage WTI history has daily observations. The writer encodes
+  // the day as UTC midnight, so retain the producer's original date precision.
+  const asOf = quote.priceBasis === 'spot' && declaredSource === 'Alpha Vantage'
+    ? observedAt?.slice(0, 10) ?? null : observedAt;
   return {
     price,
     changePct: normalizeMarketNumber(quote.changePct ?? quote.changePercent ?? quote.change_pct ?? quote.price_change_percentage_24h ?? quote.change),
@@ -59,13 +62,30 @@ function lastFredQuote(raw) {
   const observations = raw?.series?.observations ?? raw?.observations;
   if (!Array.isArray(observations)) return null;
 
-  // The FRED seeder publishes oldest to newest and excludes missing observations.
+  // FRED dates describe the observed close. Read the two latest dated values,
+  // skipping missing observations instead of substituting a zero change.
+  let latest = null;
   for (let i = observations.length - 1; i >= 0; i--) {
-    const observation = observations[i];
-    const quote = normalizeQuote(observation, 'FRED');
-    if (quote) return quote;
+    const quote = normalizeQuote(observations[i], 'FRED');
+    if (!quote?.asOf) continue;
+    if (!latest) {
+      latest = quote;
+      continue;
+    }
+    if (quote.asOf >= latest.asOf) continue;
+    const change = latest.price - quote.price;
+    return { ...latest, changePct: change / quote.price * 100, changeBps: change * 100 };
   }
-  return null;
+  return latest;
+}
+
+function yieldChangeBps({ price, changePct, changeBps }) {
+  if (changeBps === undefined) {
+    if (changePct === null || changePct <= -100) return null;
+    const previousYield = price / (1 + changePct / 100);
+    changeBps = (price - previousYield) * 100;
+  }
+  return Number(changeBps.toFixed(2));
 }
 
 function withFreshness(quote, nowMs, maxAgeMs) {
@@ -75,35 +95,6 @@ function withFreshness(quote, nowMs, maxAgeMs) {
     source: quote.source,
     asOf: quote.asOf,
     stale: quote.asOf === null ? null : nowMs - Date.parse(quote.asOf) > maxAgeMs,
-  };
-}
-
-function getNextEvent(raw, nowMs) {
-  const events = Array.isArray(raw?.events) ? raw.events : [];
-  const today = new Date(nowMs).toISOString().slice(0, 10);
-  const upcoming = [];
-
-  for (const event of events) {
-    const release = eventReleaseTimestamp(event);
-    const date = release === null ? getCalendarEventDate(event) : new Date(release).toISOString().slice(0, 10);
-    if (!date || (release === null ? date < today : release <= nowMs - EVENT_RELEASE_WINDOW)) continue;
-    upcoming.push({ event, date, release });
-  }
-
-  upcoming.sort((a, b) => a.date.localeCompare(b.date)
-    || (a.release ?? Number.MAX_SAFE_INTEGER) - (b.release ?? Number.MAX_SAFE_INTEGER));
-  const selected = upcoming.find(({ event }) => /^(high|3|red)$/i.test(String(event.impact ?? event.importance ?? '').trim()))
-    ?? upcoming[0];
-  if (!selected) return null;
-
-  const { event, date, release } = selected;
-  return {
-    title: String(event.event || event.title || '').slice(0, 60),
-    country: String(event.country || '').slice(0, 8),
-    date,
-    timestamp: release === null ? null : new Date(release).toISOString(),
-    estimate: event.estimate ?? '',
-    previous: event.previous ?? '',
   };
 }
 
@@ -149,6 +140,7 @@ export default async function handler(req) {
     ?? findQuote(drivers, ['DX-Y.NYB'], 'Yahoo Finance');
   const liveUs10y = findQuote(allQuotes, ['^TNX'], 'Nguồn báo giá thị trường')
     ?? findQuote(drivers, ['^TNX'], 'Yahoo Finance');
+  const us10y = liveUs10y ?? lastFredQuote(fredDgs10);
   const liveVix = findQuote(allQuotes, ['^VIX', 'VIX'], 'Yahoo Finance');
   const spotEurUsd = findQuote(commList, ['EURUSD=X', 'EURUSD', 'EUR/USD'], 'Yahoo Finance');
   const wti = findQuote(commList, ['CL=F', 'WTI'], 'Nguồn báo giá thị trường');
@@ -157,7 +149,7 @@ export default async function handler(req) {
   const rows = [
     [goldSpot ?? goldFutures, { id: goldSpot ? 'XAUUSD' : 'GC', symbol: goldSpot ? 'XAUUSD' : 'GC=F', label: goldSpot ? 'XAU/USD' : 'Vàng futures', decimals: 2, panelId: 'gold-intelligence' }, INTRADAY_MAX_AGE],
     [dxy, { id: 'DXY', symbol: 'DXY', label: 'DXY', decimals: 2, panelId: 'fx' }, INTRADAY_MAX_AGE],
-    [liveUs10y ?? lastFredQuote(fredDgs10), { id: 'US10Y', symbol: 'US10Y', label: 'US10Y', decimals: 2, suffix: '%', panelId: 'yield-curve' }, liveUs10y ? INTRADAY_MAX_AGE : DAILY_MAX_AGE],
+    [us10y, { id: 'US10Y', symbol: 'US10Y', label: 'US10Y', decimals: 2, suffix: '%', panelId: 'yield-curve', changeBps: us10y ? yieldChangeBps(us10y) : null }, liveUs10y ? INTRADAY_MAX_AGE : DAILY_MAX_AGE],
     [spotEurUsd ?? ecbQuote, { id: 'EURUSD', symbol: 'EURUSD', label: 'EUR/USD', decimals: 4, panelId: 'fx' }, spotEurUsd ? INTRADAY_MAX_AGE : DAILY_MAX_AGE],
     [findQuote(commList, ['USDJPY=X', 'USDJPY', 'USD/JPY'], 'Yahoo Finance'), { id: 'USDJPY', symbol: 'USDJPY', label: 'USD/JPY', decimals: 2, panelId: 'fx' }, INTRADAY_MAX_AGE],
     [findQuote(commList, ['GBPUSD=X', 'GBPUSD', 'GBP/USD'], 'Yahoo Finance'), { id: 'GBPUSD', symbol: 'GBPUSD', label: 'GBP/USD', decimals: 4, panelId: 'fx' }, INTRADAY_MAX_AGE],
@@ -168,14 +160,18 @@ export default async function handler(req) {
   const tickers = rows.flatMap(([quote, ticker, maxAgeMs]) =>
     quote ? [{ ...ticker, ...withFreshness(quote, nowMs, maxAgeMs) }] : []);
 
+  const macroAsOf = asIsoTimestamp(macroSignals?.timestamp);
   const regime = typeof macroSignals?.verdict === 'string' && macroSignals.verdict
     ? {
       verdict: macroSignals.verdict,
+      scope: 'btc',
+      asOf: macroAsOf,
       bullishCount: normalizeMarketNumber(macroSignals.bullishCount) ?? 0,
       totalCount: normalizeMarketNumber(macroSignals.totalCount) ?? 0,
     }
     : null;
-  const nextEvent = getNextEvent(econCalendar, nowMs);
+  const upcomingEvents = getUpcomingMarketEvents(econCalendar, nowMs, { recentReleaseWindowMs: EVENT_RELEASE_WINDOW });
+  const nextEvent = upcomingEvents[0] ?? null;
   const hasReadError = batch.some((result) => result.status === 'error');
   const hasData = tickers.length > 0 || regime !== null || nextEvent !== null;
   const outage = hasReadError && !hasData;
@@ -189,6 +185,7 @@ export default async function handler(req) {
       tickers,
       regime,
       nextEvent,
+      upcomingEvents,
       updatedAt,
       generatedAt: new Date(nowMs).toISOString(),
       status,

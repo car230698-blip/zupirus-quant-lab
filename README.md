@@ -1,4 +1,27 @@
-# World Monitor
+# Zupirus Finance
+
+Zupirus Finance is a web dashboard for forex, commodities, macro releases, and the geopolitics that can affect them. It is based on World Monitor and keeps the upstream license and attribution.
+
+| View | Use it to |
+|---|---|
+| Thị trường | Compare quotes and see each observation's source and freshness |
+| Lịch kinh tế | See the next releases and whether a release has a confirmed time |
+| Bản đồ | Explore the events and infrastructure behind the market moves |
+
+## Run the Finance dashboard
+
+Use Node.js 24. Install dependencies and start the development server.
+
+```sh
+npm ci
+npm run dev
+```
+
+Open `/dashboard` on the local server. Add `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN` to `.env.local` to connect an existing seeded data store. For the assistant, set `LLM_API_KEY` or `GEMINI_API_KEY`. An OpenAI-compatible provider can also set `LLM_API_URL` and `LLM_MODEL`. Keep these values server-side.
+
+Run `npm run build:finance` for the web build. The Vercel configuration publishes `dist`. For a local browser check, install Chromium using `npx playwright install chromium --only-shell` and run `npm run test:e2e:finance`. This browser suite uses local fixtures.
+
+## Upstream World Monitor reference
 
 [简体中文](README.zh-CN.md) | [日本語](README.ja-JP.md) | [Русский](README.ru.md)
 

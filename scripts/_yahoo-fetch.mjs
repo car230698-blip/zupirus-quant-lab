@@ -277,5 +277,12 @@ export async function fetchYahooQuoteChart(symbol, {
     const { sparkline: values, ...labels } = buildQuoteSparkline(chart, history);
     sparkline = { sparkline: roundSparkline(values), ...labels };
   }
-  return { ...quote, ...sparkline, ...crudeOilQuoteProvenance(symbol, 'Yahoo Finance', 'futures', lastTradeAt * 1000) };
+  const priceAt = Number.isFinite(lastTradeAt) && lastTradeAt > 0 ? lastTradeAt * 1000 : undefined;
+  return {
+    ...quote,
+    ...sparkline,
+    priceSource: 'Yahoo Finance',
+    ...(priceAt === undefined ? {} : { priceAt }),
+    ...crudeOilQuoteProvenance(symbol, 'Yahoo Finance', 'futures', priceAt),
+  };
 }

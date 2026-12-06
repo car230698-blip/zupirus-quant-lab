@@ -678,6 +678,13 @@ export class DataLoaderManager implements AppModule {
     if (transition.refreshBrief) this.callbacks.refreshOpenCountryBrief();
   }
 
+  public async loadCiiPanel(): Promise<void> {
+    const cached = await fetchCachedRiskScores().catch(() => this.getAuthoritativeCachedRiskScores());
+    if (this.ctx.isDestroyed) return;
+    if (cached) this.callPanel('cii', 'renderFromCached', cached);
+    else this.callPanel('cii', 'renderUnavailable');
+  }
+
   public refreshGeometryDependentCountryData(): void {
     markLcpDebug('wm:data:country-geometry-replay-start');
     const cache = this.ctx.intelligenceCache;

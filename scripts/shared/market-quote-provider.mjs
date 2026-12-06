@@ -41,8 +41,8 @@ export function hasSufficientFreshQuoteCoverage(
 }
 
 /**
- * @typedef {{ price: number; change: number; sparkline: number[] }} NormalizedQuote
- * @typedef {{ symbol: string; name: string; display: string; price: number; change: number; sparkline: number[] }} SeedQuote
+ * @typedef {{ price: number; change: number; sparkline: number[]; priceAt?: number; priceSource?: string }} NormalizedQuote
+ * @typedef {NormalizedQuote & { symbol: string; name: string; display: string }} SeedQuote
  */
 
 /**
@@ -59,6 +59,8 @@ export function toSeedQuote(symbol, q, meta = {}) {
     price: q.price,
     change: q.change,
     sparkline: Array.isArray(q.sparkline) ? q.sparkline : [],
+    ...(q.priceAt !== undefined ? { priceAt: q.priceAt } : {}),
+    ...(q.priceSource ? { priceSource: q.priceSource } : {}),
   };
 }
 

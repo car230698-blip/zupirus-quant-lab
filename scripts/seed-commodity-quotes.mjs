@@ -35,9 +35,11 @@ async function fetchYahooChart1y(symbol) {
   const closes = r.indicators?.quote?.[0]?.close || [];
   const history = ts.map((t, i) => ({ d: new Date(t * 1000).toISOString().slice(0, 10), c: closes[i] }))
     .filter(p => p.c != null && Number.isFinite(p.c));
+  const lastTradeAt = meta?.regularMarketTime;
   return {
     symbol,
     price: meta?.regularMarketPrice ?? null,
+    priceAt: Number.isFinite(lastTradeAt) && lastTradeAt > 0 ? lastTradeAt * 1000 : undefined,
     dayHigh: meta?.regularMarketDayHigh ?? null,
     dayLow: meta?.regularMarketDayLow ?? null,
     // chartPreviousClose here is the close before the 1y range, a year old.
@@ -127,6 +129,7 @@ async function fetchGoldExtended() {
       symbol: cfg.symbol,
       label: cfg.label,
       value: +chart.price.toFixed(2),
+      priceAt: chart.priceAt,
       changePct: +changePct.toFixed(2),
       correlation30d: correlation,
     });
@@ -139,6 +142,7 @@ async function fetchGoldExtended() {
     if (!chart || chart.price == null) return null;
     return {
       price: chart.price,
+      priceAt: chart.priceAt,
       dayHigh: chart.dayHigh ?? 0,
       dayLow: chart.dayLow ?? 0,
       prevClose: chart.prevClose ?? 0,

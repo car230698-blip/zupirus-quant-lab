@@ -657,6 +657,18 @@ export function inventoryGenerationSkipReason(rootDir, {
   return null;
 }
 
+function inventoryGenerationRequired(rootDir) {
+  if (!existsSync(resolve(rootDir, 'scripts', 'generate-inventory-facts.mjs'))) return false;
+  // A checkout can retain the generator for explicit docs or relay builds.
+  try {
+    const { scripts } = JSON.parse(readFileSync(resolve(rootDir, 'package.json'), 'utf8'));
+    return /\b(?:inventory:facts|generate-inventory-facts\.mjs)\b/.test(scripts?.postinstall ?? '');
+  } catch (error) {
+    if (error?.code === 'ENOENT' || error instanceof SyntaxError) return true;
+    throw error;
+  }
+}
+
 export function prepareInventoryFacts(
   rootDir,
   runner = spawnSync,
@@ -807,9 +819,12 @@ export function runAgentPreflight(options = {}, runner = createPreflightRunner()
     bootstrap.reason = 'bootstrap disabled by --skip-bootstrap';
   }
 
-  const inventorySkipReason = mode === 'review'
-    ? 'inventory generation disabled in review mode'
-    : inventoryGenerationSkipReason(rootDir, { skipBootstrap });
+  const inventoryRequired = inventoryGenerationRequired(rootDir);
+  const inventorySkipReason = !inventoryRequired
+    ? 'inventory generation is not configured for the root install'
+    : mode === 'review'
+      ? 'inventory generation disabled in review mode'
+      : inventoryGenerationSkipReason(rootDir, { skipBootstrap });
   let inventoryFacts = inventorySkipReason
     ? { attempted: false, ok: true, reason: inventorySkipReason }
     : { attempted: false, ok: false, reason: 'blocked before inventory generation' };
@@ -908,7 +923,7 @@ export function runAgentPreflight(options = {}, runner = createPreflightRunner()
   let readiness;
   let coverage;
   if (mode) {
-    checks.inventoryFacts.required = existsSync(resolve(rootDir, 'scripts/generate-inventory-facts.mjs'));
+    checks.inventoryFacts.required = inventoryRequired;
     const head = git(runner, rootDir, ['rev-parse', '--verify', 'HEAD^{commit}']);
     checks.source = {
       ok: head.ok && /^[0-9a-f]{40}$/.test(head.value),

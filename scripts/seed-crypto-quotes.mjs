@@ -59,6 +59,7 @@ async function fetchFromCoinPaprika() {
       id: reverseMap.get(t.id) || t.id,
       current_price: t.quotes.USD.price,
       price_change_percentage_24h: t.quotes.USD.percent_change_24h,
+      last_updated: t.last_updated,
       sparkline_in_7d: undefined,
       symbol: t.symbol.toLowerCase(),
       name: t.name,
@@ -72,11 +73,13 @@ async function fetchCryptoQuotes() {
   // bundle log 2026-04-14 07:17 UTC). CoinGecko is retained as fallback for
   // its sparkline_in_7d data, which CoinPaprika does not provide.
   let data;
+  let priceSource = 'CoinPaprika';
   try {
     data = await fetchFromCoinPaprika();
   } catch (err) {
     console.warn(`  [CoinPaprika] Failed: ${err.message} — falling back to CoinGecko`);
     data = await fetchFromCoinGecko();
+    priceSource = 'CoinGecko';
   }
 
   const byId = new Map(data.map((c) => [c.id, c]));
@@ -88,6 +91,7 @@ async function fetchCryptoQuotes() {
     const meta = CRYPTO_META[id];
     const prices = coin.sparkline_in_7d?.price;
     const sparkline = prices && prices.length > 24 ? prices.slice(-48) : (prices || []);
+    const priceAt = Date.parse(coin.last_updated);
 
     quotes.push({
       name: meta?.name || id,
@@ -95,6 +99,8 @@ async function fetchCryptoQuotes() {
       price: coin.current_price ?? 0,
       change: coin.price_change_percentage_24h ?? 0,
       sparkline,
+      priceSource,
+      ...(Number.isFinite(priceAt) ? { priceAt } : {}),
     });
   }
 

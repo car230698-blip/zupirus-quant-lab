@@ -75,6 +75,54 @@ test('Market Pulse labels futures and leaves date-only events without a countdow
   assert.equal(payload.nextEvent.timestamp, null);
 });
 
+test('Market Pulse orders nearby releases before later high-impact ones', async (t) => {
+  t.mock.method(Date, 'now', () => Date.parse('2026-10-05T19:00:00Z'));
+  const row = { events: [
+    { title: 'FOMC', date: '2026-10-06', impact: 'red', releaseAt: Date.parse('2026-10-06T18:00:00Z') },
+    { title: 'ECB', date: '2026-10-05', impact: '3', releaseAt: 0 },
+    { title: 'Retail Sales', date: '2026-10-05', time: '15:10-04:00', importance: 2 },
+    { title: 'Past', date: '2026-10-05', releaseAt: Date.parse('2026-10-05T18:30:00Z') },
+  ] };
+  mockRedis(t, (commands) => Response.json(commands.map(([, key]) => ({
+    result: key === 'economic:econ-calendar:v1' ? JSON.stringify(row) : null,
+  }))));
+
+  const payload = await (await marketPulse(request())).json();
+  assert.equal(payload.nextEvent.title, 'Retail Sales');
+  assert.equal(payload.nextEvent.timestamp, '2026-10-05T19:10:00.000Z');
+  assert.deepEqual(payload.upcomingEvents.map(({ title, impact, precision }) => [title, impact, precision]), [
+    ['Retail Sales', 'medium', 'instant'], ['ECB', 'high', 'date'], ['FOMC', 'high', 'instant'],
+  ]);
+});
+
+test('Market Pulse preserves provider time, daily precision and yield basis points', async (t) => {
+  const asOf = '2026-10-05T19:00:00.000Z';
+  t.mock.method(Date, 'now', () => Date.parse(asOf));
+  const rows = {
+    'market:crypto:v1': { quotes: [{ symbol: 'BTC', price: 68123, change: 1.5, priceSource: 'CoinPaprika', priceAt: Date.parse(asOf) - 3_600_000 }] },
+    'market:commodities-bootstrap:v1': { quotes: [{ symbol: 'CL=F', price: 81.21, priceSource: 'Alpha Vantage', priceBasis: 'spot', priceAt: Date.parse('2026-10-05') }] },
+    'economic:fred:v1:DGS10:0': { series: { observations: [
+      { date: '2026-10-02', value: 4 },
+      { date: '2026-10-05', value: 4.05 },
+      { date: '2026-10-06', value: '.' },
+    ] } },
+  };
+  mockRedis(t, (commands) => Response.json(commands.map(([, key]) => ({
+    result: key in rows ? JSON.stringify({ _seed: { fetchedAt: Date.parse(asOf) }, data: rows[key] }) : null,
+  }))));
+
+  const payload = await (await marketPulse(request())).json();
+  const byId = Object.fromEntries(payload.tickers.map((row) => [row.id, row]));
+  assert.equal(byId.BTC.source, 'CoinPaprika');
+  assert.equal(byId.BTC.asOf, '2026-10-05T18:00:00.000Z');
+  assert.equal(byId.BTC.stale, true);
+  assert.equal(byId.WTI.asOf, '2026-10-05');
+  assert.equal(byId.US10Y.price, 4.05);
+  assert.equal(byId.US10Y.changeBps, 5);
+  assert.ok(Math.abs(byId.US10Y.changePct - 1.25) < 0.00001);
+  assert.equal(payload.updatedAt, byId.BTC.asOf);
+});
+
 test('Market Pulse reports Redis outages without a fresh data timestamp', async (t) => {
   mockRedis(t, () => new Response(null, { status: 503 }));
   const response = await marketPulse(request());

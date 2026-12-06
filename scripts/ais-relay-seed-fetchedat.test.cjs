@@ -127,7 +127,9 @@ test('seedCommodityQuotes: envelope fetchedAt matches seed-meta fetchedAt for on
     assert.equal(wti.priceBasis, 'futures');
     assert.equal(wti.priceSource, 'Yahoo Finance');
     assert.equal(wti.priceAt, lastTradeAt * 1000);
-    assert.equal(gold.priceAt, undefined);
+    assert.equal(gold.priceSource, 'Yahoo Finance');
+    assert.equal(gold.priceAt, lastTradeAt * 1000);
+    assert.notEqual(gold.priceAt, value._seed.fetchedAt);
   }
 
   const envelopeFetchedAts = fetchedAtValuesFor(calls, envelopeKeys);
@@ -135,6 +137,33 @@ test('seedCommodityQuotes: envelope fetchedAt matches seed-meta fetchedAt for on
 
   assert.ok(envelopeFetchedAts.every((ts) => ts === envelopeFetchedAts[0]), `envelope fetchedAt values must agree with each other, saw: ${JSON.stringify(envelopeFetchedAts)}`);
   assert.equal(seedMetaFetchedAt, envelopeFetchedAts[0], 'seed-meta.fetchedAt must equal the envelopes\' _seed.fetchedAt for one logical publish');
+});
+
+test('seedCryptoQuotes preserves the price provider timestamp across fallback', async (t) => {
+  const { seedCryptoQuotes, fetchCryptoCoinPaprika } = loadFunctions(['seedCryptoQuotes', 'fetchCryptoCoinPaprika']);
+  const lastUpdated = '2026-08-10T08:05:00.000Z';
+  const { calls, upstashSet } = captureUpstashSet();
+  Object.assign(globalThis, {
+    CRYPTO_IDS: ['bitcoin'],
+    CRYPTO_META: { bitcoin: { name: 'Bitcoin', symbol: 'BTC' } },
+    CRYPTO_PAPRIKA_MAP: { bitcoin: 'btc-bitcoin' },
+    CRYPTO_SEED_TTL: 7200,
+    coingeckoEndpoint: () => ({ base: 'https://coingecko.example' }),
+    cyberHttpGetJson: async () => { throw new Error('fixture outage'); },
+    _fetchCoinPaprikaTickersById: async () => [{
+      id: 'btc-bitcoin', symbol: 'BTC', last_updated: lastUpdated,
+      quotes: { USD: { price: 71000, percent_change_24h: 2 } },
+    }],
+    fetchCryptoCoinPaprika,
+    upstashSet,
+  });
+  t.mock.method(Date, 'now', () => Date.parse(lastUpdated) + 60_000);
+
+  assert.equal(await seedCryptoQuotes(), 1);
+  const { value } = calls.find(({ key }) => key === 'market:crypto:v1');
+  assert.equal(value.data.quotes[0].priceSource, 'CoinPaprika');
+  assert.equal(value.data.quotes[0].priceAt, Date.parse(lastUpdated));
+  assert.notEqual(value.data.quotes[0].priceAt, value._seed.fetchedAt);
 });
 
 test('seedMarketQuotes: envelope fetchedAt matches seed-meta fetchedAt for one publish', async () => {

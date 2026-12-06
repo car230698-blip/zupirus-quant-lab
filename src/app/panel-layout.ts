@@ -3477,8 +3477,12 @@ export class PanelLayoutManager implements AppModule {
       this.deferredPanelMounts.delete(key);
     }
 
-    this.afterPanelMounted(key, panel);
+    this.afterPanelMounted(key, panel, false);
     return panel;
+  }
+
+  public restoreQuickPanelToGrid(panel: Panel): void {
+    if (!this.ctx.isDestroyed) this.observePanelForHydration(panel);
   }
 
   private insertInitialPanel(grid: HTMLElement, key: string, panel: Panel): void {
@@ -3765,11 +3769,12 @@ export class PanelLayoutManager implements AppModule {
     if (this.observedHydrationPanels.has(panel)) return;
     this.observedHydrationPanels.add(panel);
     panel.observeNearViewport(() => {
-      this.scheduleHydrationForPanelElement(panel.getElement(), 'near');
+      const element = panel.getElement();
+      if (!element.closest('.zupirus-quick-drawer')) this.scheduleHydrationForPanelElement(element, 'near');
     }, 200);
   }
 
-  private afterPanelMounted(key: string, panel: Panel): void {
+  private afterPanelMounted(key: string, panel: Panel, hydrate = true): void {
     const domain = CORRELATION_DOMAINS.find(domain => key === `${domain}-correlation`);
     const engine = this.ctx.correlationEngine;
     if (domain && engine) {
@@ -3786,6 +3791,7 @@ export class PanelLayoutManager implements AppModule {
     this.bindPanelFilterChoice(key, panel);
     if (key === STORAGE_ATLAS_PANEL_KEY) this.deliverPendingStorageFacility(panel);
     if (key === INVESTIGATION_WAR_ROOM_PANEL_KEY) this.deliverPendingInvestigation(panel);
+    if (!hydrate) return;
     this.observePanelForHydration(panel);
     if (effectiveEnabled) {
       this.scheduleHydrationForPanelElement(panel.getElement(), 'near');

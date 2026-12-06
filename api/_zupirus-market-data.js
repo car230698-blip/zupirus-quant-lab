@@ -55,6 +55,47 @@ export function getCalendarEventDate(event) {
   return release === null ? null : new Date(release).toISOString().slice(0, 10);
 }
 
+const IMPACT_LEVELS = new Map([
+  ['high', 'high'], ['3', 'high'], ['red', 'high'],
+  ['medium', 'medium'], ['2', 'medium'], ['orange', 'medium'],
+  ['low', 'low'], ['1', 'low'], ['yellow', 'low'],
+]);
+
+export function getUpcomingMarketEvents(raw, nowMs, { limit = 3, recentReleaseWindowMs = 0 } = {}) {
+  const events = Array.isArray(raw?.events) ? raw.events : [];
+  const today = new Date(nowMs).toISOString().slice(0, 10);
+  const upcoming = [];
+
+  for (const event of events) {
+    const title = event?.event || event?.title;
+    if (typeof title !== 'string' || !title.trim()) continue;
+    const release = eventReleaseTimestamp(event);
+    const timestamp = release === null ? null : new Date(release).toISOString();
+    const date = getCalendarEventDate(event);
+    const sortDate = timestamp?.slice(0, 10) ?? date;
+    if (!date || (release === null ? date < today : release < nowMs - recentReleaseWindowMs)) continue;
+
+    upcoming.push({
+      sortDate,
+      sortTime: release ?? Number.MAX_SAFE_INTEGER,
+      value: {
+        title: title.trim().slice(0, 80),
+        country: String(event.country ?? '').trim().slice(0, 8),
+        date,
+        timestamp,
+        precision: timestamp === null ? 'date' : 'instant',
+        impact: IMPACT_LEVELS.get(String(event.impact ?? event.importance ?? '').trim().toLowerCase()) ?? null,
+        estimate: event.estimate ?? '',
+        previous: event.previous ?? '',
+      },
+    });
+  }
+
+  return upcoming.sort((a, b) => a.sortDate.localeCompare(b.sortDate) || a.sortTime - b.sortTime)
+    .slice(0, limit)
+    .map(({ value }) => value);
+}
+
 export function extractQuotesArray(raw) {
   if (Array.isArray(raw)) return raw;
   for (const key of ['quotes', 'items', 'coins', 'data']) {

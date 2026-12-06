@@ -28,13 +28,6 @@ export interface ZupirusAiChatOptions {
   onMapModeChanged?: (mapOnly: boolean) => void;
 }
 
-const STARTER_PROMPTS = [
-  'Chấm điểm XAUUSD lúc này theo dữ liệu Vàng, DXY, US10Y & Địa chính trị',
-  'Tóm tắt rủi ro địa chính trị & tác động lên Forex, Dầu WTI hôm nay',
-  'Phân tích EURUSD, USDJPY, GBPUSD và đường cong lợi suất Mỹ hiện tại',
-  'Kiểm tra trạng thái 7 tín hiệu thanh khoản vĩ mô & Bitcoin lúc này',
-];
-
 const QUICK_CHIPS: Array<{ label: string; prompt: string }> = [
   { label: '⚡ XAUUSD', prompt: 'Chấm điểm và phân tích XAUUSD lúc này theo Vàng, DXY, US10Y, COT và Địa chính trị' },
   { label: '💱 FX & US10Y', prompt: 'Phân tích EURUSD, USDJPY, GBPUSD và lợi suất Mỹ US10Y theo dữ liệu live hiện tại' },
@@ -288,12 +281,12 @@ export class ZupirusAiChatWidget {
     this.focusInput();
   }
 
-  public close(): void {
+  public close(restoreFocus = true): void {
     if (!this.isOpen) return;
     this.isOpen = false;
     this.syncLayoutClasses(true);
     this.render();
-    this.root.querySelector<HTMLButtonElement>('[data-zchat-toggle]')?.focus();
+    if (restoreFocus) this.root.querySelector<HTMLButtonElement>('[data-zchat-toggle]')?.focus();
   }
 
   private cancelPendingRequest(): void {
@@ -412,6 +405,7 @@ export class ZupirusAiChatWidget {
       const data = await res.json();
       if (this.request !== request) return;
       const metaParts = [];
+      if (data.replyMode === 'snapshot') metaParts.push('Dữ liệu tham chiếu');
       if (data.contextHeadlines) metaParts.push(`${data.contextHeadlines} tin tham chiếu`);
       if (data.snapshotSources > 0) {
         metaParts.push(`${data.snapshotSources} nguồn dữ liệu`);
@@ -468,23 +462,7 @@ export class ZupirusAiChatWidget {
     const input = this.root.querySelector<HTMLTextAreaElement>('[data-zchat-input]');
     const caret = input && document.activeElement === input ? [input.selectionStart, input.selectionEnd] as const : null;
     const msgHtml = this.messages.length === 0
-      ? `
-        <div style="padding:10px 2px;">
-          <div style="font-size:12.5px;color:var(--text);font-weight:700;margin-bottom:6px;">
-            Trợ lý AI Định lượng &amp; Địa chính trị
-          </div>
-          <div style="font-size:11.5px;color:var(--text-dim);line-height:1.45;margin-bottom:12px;">
-            Hỏi về thị trường, lịch kinh tế hoặc địa chính trị. Dùng các nút trong câu trả lời để mở bảng hoặc xem bản đồ.
-          </div>
-          <div style="display:flex;flex-direction:column;gap:6px;">
-            ${STARTER_PROMPTS.map((q) => `
-              <button type="button" data-zchat-starter="${escapeHtml(q)}" style="text-align:left;padding:8px 10px;border-radius:7px;border:1px solid var(--border);background:var(--surface, rgba(128,128,128,0.06));color:var(--text);font-size:11.5px;line-height:1.35;cursor:pointer;">
-                ↗ ${escapeHtml(q)}
-              </button>
-            `).join('')}
-          </div>
-        </div>
-      `
+      ? '<p class="zupirus-workspace-empty">Chọn một chủ đề bên dưới hoặc nhập câu hỏi.</p>'
       : this.messages.map((m, mIdx) => {
           const isUser = m.role === 'user';
           const actionsHtml = !isUser && m.actions && m.actions.length > 0

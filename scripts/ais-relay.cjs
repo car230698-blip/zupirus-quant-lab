@@ -4046,7 +4046,11 @@ async function seedMarketQuotes() {
     const yahoo = await fetchYahooChartDirect(s);
     const meta = MARKET_META.get(s);
     if (yahoo) {
-      freshQuotes.push({ symbol: s, name: meta?.name || s, display: meta?.display || s, price: yahoo.price, change: yahoo.change, sparkline: yahoo.sparkline });
+      freshQuotes.push({
+        symbol: s, name: meta?.name || s, display: meta?.display || s, price: yahoo.price,
+        change: yahoo.change, sparkline: yahoo.sparkline, priceSource: 'Yahoo Finance',
+        ...(Number.isFinite(yahoo.lastTradeAt) && yahoo.lastTradeAt > 0 ? { priceAt: yahoo.lastTradeAt * 1000 } : {}),
+      });
       lastTradeAtBySymbol.set(s, yahoo.lastTradeAt);
     }
     await sleep(150);
@@ -4122,6 +4126,8 @@ async function seedCommodityQuotes() {
   const toQuote = async (symbol, meta, yahoo) => (lastTradeAtBySymbol.set(symbol, yahoo.lastTradeAt), {
     symbol, name: meta.name, display: meta.display, price: yahoo.price, change: yahoo.change,
     ...(await _commoditySparkline(symbol, yahoo)),
+    priceSource: 'Yahoo Finance',
+    ...(Number.isFinite(yahoo.lastTradeAt) && yahoo.lastTradeAt > 0 ? { priceAt: yahoo.lastTradeAt * 1000 } : {}),
     ...crudeOilQuoteProvenance(symbol, 'Yahoo Finance', 'futures', yahoo.lastTradeAt * 1000),
   });
   for (const s of COMMODITY_SYMBOLS) {
@@ -4476,6 +4482,7 @@ async function fetchCryptoCoinPaprika() {
   return data.map((t) => ({
     id: reverseMap[t.id] || t.id, current_price: t.quotes.USD.price,
     price_change_percentage_24h: t.quotes.USD.percent_change_24h,
+    last_updated: t.last_updated,
     sparkline_in_7d: undefined, symbol: t.symbol.toLowerCase(), name: t.name,
   }));
 }
@@ -4499,6 +4506,7 @@ function coingeckoEndpoint() {
 
 async function seedCryptoQuotes() {
   let data;
+  let priceSource = 'CoinGecko';
   try {
     const { base, headers } = coingeckoEndpoint();
     const url = `${base}/coins/markets?vs_currency=usd&ids=${CRYPTO_IDS.join(',')}&order=market_cap_desc&sparkline=true&price_change_percentage=24h`;
@@ -4507,6 +4515,7 @@ async function seedCryptoQuotes() {
   } catch (err) {
     console.warn(`[Crypto] CoinGecko failed: ${err.message} — trying CoinPaprika`);
     try { data = await fetchCryptoCoinPaprika(); } catch (e2) { console.warn(`[Crypto] CoinPaprika also failed: ${e2.message} — skipping`); return 0; }
+    priceSource = 'CoinPaprika';
   }
   const quotes = [];
   for (const id of CRYPTO_IDS) {
@@ -4514,7 +4523,12 @@ async function seedCryptoQuotes() {
     if (!coin) continue;
     const meta = CRYPTO_META[id];
     const prices = coin.sparkline_in_7d?.price;
-    quotes.push({ name: meta?.name || id, symbol: meta?.symbol || id.toUpperCase(), price: coin.current_price ?? 0, change: coin.price_change_percentage_24h ?? 0, sparkline: prices && prices.length > 24 ? prices.slice(-48) : (prices || []) });
+    const priceAt = Date.parse(coin.last_updated);
+    quotes.push({
+      name: meta?.name || id, symbol: meta?.symbol || id.toUpperCase(), price: coin.current_price ?? 0,
+      change: coin.price_change_percentage_24h ?? 0, sparkline: prices && prices.length > 24 ? prices.slice(-48) : (prices || []),
+      priceSource, ...(Number.isFinite(priceAt) ? { priceAt } : {}),
+    });
   }
   if (quotes.length === 0 || quotes.every((q) => q.price === 0)) { console.warn('[Crypto] No valid quotes — skipping'); return 0; }
   const ok1 = await envelopeWrite('market:crypto:v1', { quotes }, CRYPTO_SEED_TTL, { recordCount: quotes.length, sourceVersion: 'market-crypto' });

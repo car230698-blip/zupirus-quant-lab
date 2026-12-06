@@ -162,7 +162,7 @@
     "preview": "vite preview",
     "test:e2e:full": "npm run build:pro && cross-env VITE_VARIANT=full playwright test",
     "test:e2e:tech": "cross-env VITE_VARIANT=tech playwright test",
-    "test:e2e:finance": "cross-env VITE_VARIANT=finance playwright test",
+    "test:e2e:finance": "playwright test --config playwright.finance.config.ts",
     "test:e2e:commodity": "cross-env VITE_VARIANT=commodity playwright test",
     "test:e2e:energy": "cross-env VITE_VARIANT=energy playwright test",
     "test:e2e:happy": "cross-env VITE_VARIANT=happy playwright test",

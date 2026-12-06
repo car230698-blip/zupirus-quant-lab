@@ -5,26 +5,27 @@ import type { Panel } from './Panel';
 export interface QuickToolItem {
   panelId: string;
   label: string;
-  desc: string;
 }
 
-export const QUICK_TOOLS: QuickToolItem[] = [
-  { panelId: 'gold-intelligence', label: 'Thông tin Vàng (XAU)', desc: 'Giá, biên độ 52w, COT, quỹ GLD & NHTW' },
-  { panelId: 'economic-calendar', label: 'Lịch Kinh tế', desc: 'Sự kiện CPI, NFP, FOMC, ECB, BoJ' },
-  { panelId: 'yield-curve', label: 'Đường cong Lợi suất Mỹ', desc: 'Lợi suất TPCP Mỹ 1M–30Y & chênh lệch 10Y-2Y' },
-  { panelId: 'cot-positioning', label: 'Vị thế Quỹ lớn (COT)', desc: 'Báo cáo CFTC vị thế Long/Short của quỹ đầu cơ' },
-  { panelId: 'fx', label: 'Tỷ giá Ngoại hối (FX)', desc: 'Căng thẳng tiền tệ & tỷ giá giao ngay' },
-  { panelId: 'supply-chain', label: 'Eo biển & Chuỗi cung ứng', desc: 'Hormuz, Suez, Bab el-Mandeb, giá cước & mô phỏng' },
-  { panelId: 'hormuz-tracker', label: 'Theo dõi Eo biển Hormuz', desc: 'Trạng thái lưu thông tàu dầu & lưu lượng hàng ngày' },
-  { panelId: 'macro-signals', label: '7 Tín hiệu Thanh khoản & BTC', desc: 'Chế độ BUY/CASH, JPY ROC, QQQ/XLP & Fear/Greed' },
-  { panelId: 'energy-complex', label: 'Phức hợp Năng lượng', desc: 'Dầu WTI, Brent, khí tự nhiên & tồn kho EIA' },
-  { panelId: 'cii', label: 'Bất ổn Quốc gia (CII)', desc: 'Bảng xếp hạng rủi ro địa chính trị theo quốc gia' },
-  { panelId: 'polymarket', label: 'Dự đoán Thị trường (Polymarket)', desc: 'Xác suất lãi suất Fed & địa chính trị' },
+export const QUICK_TOOLS: readonly QuickToolItem[] = [
+  { panelId: 'gold-intelligence', label: 'Vàng' },
+  { panelId: 'economic-calendar', label: 'Lịch kinh tế' },
+  { panelId: 'yield-curve', label: 'Lợi suất Mỹ' },
+  { panelId: 'cot-positioning', label: 'Vị thế COT' },
+  { panelId: 'fx', label: 'Tỷ giá ngoại hối' },
+  { panelId: 'supply-chain', label: 'Chuỗi cung ứng' },
+  { panelId: 'hormuz-tracker', label: 'Eo biển Hormuz' },
+  { panelId: 'macro-signals', label: 'Thanh khoản và BTC' },
+  { panelId: 'energy-complex', label: 'Dầu và năng lượng' },
+  { panelId: 'cii', label: 'Bất ổn quốc gia (CII)' },
+  { panelId: 'polymarket', label: 'Thị trường dự đoán' },
+  { panelId: 'fear-greed', label: 'Tâm lý thị trường' },
 ];
 
 export interface QuickPanelDrawerOptions {
   resolvePanel: (panelId: string) => Promise<Panel | null>;
-  onAfterMountPanel?: (panelId: string, panel: Panel) => void;
+  onAfterMountPanel?: (panelId: string) => void;
+  onAfterRestorePanel?: (panel: Panel) => void;
   onToggleFullGrid: () => void;
   isMapOnly: () => boolean;
 }
@@ -145,27 +146,15 @@ export class QuickPanelDrawer {
     const mapOnly = this.opts.isMapOnly();
     const itemsHtml = QUICK_TOOLS.map((it) => {
       const isAct = this.activePanelId === it.panelId && !this.drawerEl.hidden;
-      return `
-        <button type="button" data-qtool-id="${escapeHtml(it.panelId)}" style="display:block;width:100%;text-align:left;padding:8px 10px;border-radius:7px;border:1px solid ${isAct ? '#10b981' : 'transparent'};background:${isAct ? 'rgba(16,185,129,0.1)' : 'transparent'};color:var(--text);cursor:pointer;margin-bottom:2px;">
-          <div style="font-size:12px;font-weight:700;color:var(--text);">${escapeHtml(it.label)}</div>
-          <div style="font-size:10.5px;color:var(--text-dim);margin-top:1px;">${escapeHtml(it.desc)}</div>
-        </button>
-      `;
+      return `<button type="button" data-qtool-id="${escapeHtml(it.panelId)}" ${isAct ? 'aria-current="true"' : ''}>${escapeHtml(it.label)}</button>`;
     }).join('');
 
     setTrustedHtml(
       this.menuEl,
       trustedHtml(
         `
-        <div style="padding:6px 10px 4px;font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:0.05em;color:var(--text-dim);">
-          Mở lẻ 1 bảng trên bản đồ
-        </div>
-        ${itemsHtml}
-        <div style="border-top:1px solid var(--border);margin-top:6px;padding-top:6px;">
-          <button type="button" data-qtool-fullgrid="1" style="display:flex;align-items:center;justify-content:space-between;width:100%;padding:8px 10px;border-radius:7px;border:none;background:rgba(128,128,128,0.08);color:var(--text);font-size:11.5px;font-weight:600;cursor:pointer;">
-            <span>${mapOnly ? '◫ Hiện toàn bộ lưới bảng bên phải' : '🗺 Thu gọn về Bản đồ Full màn hình'}</span>
-          </button>
-        </div>
+        <div class="zupirus-quick-tools-grid">${itemsHtml}</div>
+        <button type="button" data-qtool-fullgrid="1">${mapOnly ? 'Hiện tất cả bảng' : 'Quay về bản đồ'}</button>
         `,
         'QuickPanelDrawer menu',
       ),
@@ -192,7 +181,7 @@ export class QuickPanelDrawer {
       trustedHtml(
         `
         <div style="display:flex;align-items:center;justify-content:space-between;padding:9px 14px;border-bottom:1px solid var(--border);background:var(--surface,rgba(128,128,128,0.06));flex-shrink:0;">
-          <div id="zupirus-quick-drawer-title" style="font-size:12.5px;font-weight:700;color:var(--text);">📊 ${escapeHtml(title)}</div>
+          <div id="zupirus-quick-drawer-title" style="font-size:12.5px;font-weight:700;color:var(--text);">${escapeHtml(title)}</div>
           <button type="button" data-qdrawer-close="1" style="padding:2px 8px;border-radius:4px;border:1px solid var(--border);background:transparent;color:var(--text);font-size:12px;font-weight:700;cursor:pointer;">✕ Đóng</button>
         </div>
         <div class="zupirus-quick-drawer-body" data-qdrawer-body="1">
@@ -205,7 +194,10 @@ export class QuickPanelDrawer {
 
     this.drawerEl.querySelector<HTMLButtonElement>('[data-qdrawer-close]')?.focus();
     const panel = await this.opts.resolvePanel(panelId).catch(() => null);
-    if (request !== this.panelRequest) return;
+    if (request !== this.panelRequest) {
+      if (panel && !panel.getElement().closest('.zupirus-quick-drawer')) this.opts.onAfterRestorePanel?.(panel);
+      return;
+    }
 
     const body = this.drawerEl.querySelector<HTMLElement>('[data-qdrawer-body]');
     if (!body) return;
@@ -231,13 +223,14 @@ export class QuickPanelDrawer {
       el.classList.toggle('hidden', wasHidden);
       if (parent) parent.insertBefore(el, nextSibling?.parentNode === parent ? nextSibling : null);
       else el.remove();
+      this.opts.onAfterRestorePanel?.(panel);
     };
 
     el.style.display = '';
     el.classList.remove('hidden');
     body.replaceChildren(el);
 
-    this.opts.onAfterMountPanel?.(panelId, panel);
+    this.opts.onAfterMountPanel?.(panelId);
   }
 
   public closeDrawer(restoreFocus = true): void {
