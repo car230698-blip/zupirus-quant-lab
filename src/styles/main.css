@@ -16685,7 +16685,7 @@ button.popup-link {
   }
 
   /* Collapsed map on mobile — higher specificity overrides .map-section above */
-  .main-content .map-section.collapsed {
+  body:not(.wm-map-only) .main-content .map-section.collapsed {
     height: auto !important;
     min-height: 0 !important;
     max-height: none !important;
@@ -16693,11 +16693,11 @@ button.popup-link {
 
   /* :not(.live-news-fullscreen): entering fullscreen from a collapsed map
      must still show the map — fullscreen wins over collapse. */
-  .main-content .map-section.collapsed:not(.live-news-fullscreen) .map-container,
-  .main-content .map-section.collapsed:not(.live-news-fullscreen) .map-resize-handle,
-  .main-content .map-section.collapsed:not(.live-news-fullscreen) .map-controls,
-  .main-content .map-section.collapsed:not(.live-news-fullscreen) .time-slider,
-  .main-content .map-section.collapsed:not(.live-news-fullscreen) .tv-exit-btn {
+  body:not(.wm-map-only) .main-content .map-section.collapsed:not(.live-news-fullscreen) .map-container,
+  body:not(.wm-map-only) .main-content .map-section.collapsed:not(.live-news-fullscreen) .map-resize-handle,
+  body:not(.wm-map-only) .main-content .map-section.collapsed:not(.live-news-fullscreen) .map-controls,
+  body:not(.wm-map-only) .main-content .map-section.collapsed:not(.live-news-fullscreen) .time-slider,
+  body:not(.wm-map-only) .main-content .map-section.collapsed:not(.live-news-fullscreen) .tv-exit-btn {
     display: none;
   }
 
@@ -32497,12 +32497,13 @@ body.playback-mode .analyst-floating-backdrop,
 
 body.wm-map-only #panelsGrid,
 body.wm-map-only .panels-grid,
-body.wm-map-only #panelsBottomGrid,
-body.wm-map-only .panels-bottom-grid,
+body.wm-map-only .map-bottom-grid,
+body.wm-map-only .mobile-panel-nav,
 body.wm-map-only .dashboard-navigation-row,
 body.wm-map-only .dashboard-tabs-mount,
 body.wm-map-only .dashboard-tabs-bar,
 body.wm-map-only .site-footer,
+body.wm-map-only .map-collapse-btn,
 body.wm-map-only .map-resize-handle,
 body.wm-map-only .map-width-resize-handle,
 body.wm-map-only .map-side-btn,
@@ -32544,11 +32545,50 @@ body.wm-map-only .map-section .map-container {
 }
 
 /* Right-Sidebar Docked AI Workspace (desktop >= 960px) */
+#zupirusAiChatRoot {
+  position: fixed;
+  right: max(12px, env(safe-area-inset-right));
+  bottom: calc(12px + var(--wm-bottom-base) + var(--wm-bottom-banner));
+  z-index: 9990;
+}
+.zupirus-chat-card {
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  width: min(440px, calc(100vw - 24px));
+  height: min(610px, calc(100dvh - 24px - var(--wm-bottom-base) - var(--wm-bottom-banner)));
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--bg, #10141c);
+  color: var(--text);
+  box-shadow: 0 16px 48px rgba(0, 0, 0, 0.45);
+}
+.zupirus-chat-status:not(:empty) {
+  color: var(--text-dim);
+  font-size: 12px;
+  padding: 4px 12px;
+}
+.zupirus-chat-dock-button {
+  display: none;
+}
 @media (min-width: 960px) {
   body.wm-ai-docked #main.main-content,
   body.wm-ai-docked .zupirus-pulse-bar {
     width: calc(100% - 420px) !important;
     max-width: calc(100% - 420px) !important;
+  }
+  #zupirusAiChatRoot.zupirus-chat-docked {
+    inset: 40px 0 0 auto;
+    width: 420px;
+  }
+  .zupirus-chat-docked .zupirus-chat-card {
+    width: 100%;
+    height: 100%;
+    border-radius: 0;
+  }
+  .zupirus-chat-dock-button {
+    display: inline-block;
   }
 }
 
@@ -32576,6 +32616,7 @@ body.wm-map-only .map-section .map-container {
   scrollbar-width: none;
   flex: 1 1 auto;
   min-width: 0;
+  padding: 2px;
 }
 .zupirus-pulse-scroll::-webkit-scrollbar {
   display: none;
@@ -32584,6 +32625,7 @@ body.wm-map-only .map-section .map-container {
 .zupirus-pulse-pill {
   display: inline-flex;
   align-items: center;
+  min-height: 24px;
   gap: 5px;
   padding: 3px 8px;
   border-radius: 4px;
@@ -32595,9 +32637,80 @@ body.wm-map-only .map-section .map-container {
   font-variant-numeric: tabular-nums;
   transition: border-color 0.15s ease, background 0.15s ease;
 }
-.zupirus-pulse-pill:hover {
+.zupirus-pulse-pill:hover,
+.zupirus-pulse-tools:hover {
   border-color: #10b981;
   background: rgba(16, 185, 129, 0.09);
+}
+.zupirus-pulse-pill:focus-visible,
+.zupirus-pulse-tools:focus-visible,
+.zupirus-quick-tools button:focus-visible,
+.zupirus-quick-drawer button:focus-visible,
+#zupirusAiChatRoot :focus-visible {
+  outline: 2px solid #10b981;
+  outline-offset: -1px;
+}
+.zupirus-pulse-calendar[hidden] {
+  display: none;
+}
+.zupirus-pulse-ticker {
+  display: flex;
+  gap: 2px;
+  flex: none;
+}
+.zupirus-pulse-ask {
+  min-width: 24px;
+  padding-inline: 6px;
+  color: #10b981;
+}
+.zupirus-pulse-label,
+.zupirus-pulse-status {
+  color: var(--text-dim);
+}
+.zupirus-pulse-status,
+.zupirus-pulse-session {
+  white-space: nowrap;
+}
+.zupirus-pulse-session,
+.zupirus-pulse-price {
+  font-weight: 700;
+}
+.zupirus-pulse-change.positive {
+  color: #10b981;
+}
+.zupirus-pulse-change.negative {
+  color: #ef4444;
+}
+.zupirus-pulse-freshness {
+  color: var(--text-dim);
+  font-size: 10px;
+}
+.zupirus-pulse-tools,
+.zupirus-chat-tools {
+  flex: none;
+  min-height: 26px;
+  padding: 4px 9px;
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  background: var(--bg);
+  color: var(--text);
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.zupirus-quick-tools {
+  position: fixed;
+  right: 12px;
+  box-sizing: border-box;
+  width: min(330px, calc(100vw - 24px));
+  overflow-y: auto;
+  padding: 6px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--bg, #11161f);
+  color: var(--text);
+  box-shadow: 0 16px 48px rgba(0, 0, 0, 0.45);
+  z-index: 9995;
 }
 
 /* Quick Panel Slide-Over Drawer */
@@ -32605,8 +32718,9 @@ body.wm-map-only .map-section .map-container {
   position: fixed;
   top: 78px;
   left: 12px;
+  box-sizing: border-box;
   width: min(500px, calc(100vw - 24px));
-  max-height: calc(100dvh - 92px);
+  max-height: calc(100dvh - 92px - var(--wm-bottom-base) - var(--wm-bottom-banner));
   display: flex;
   flex-direction: column;
   border-radius: 10px;
@@ -32622,7 +32736,8 @@ body.wm-map-only .map-section .map-container {
 .zupirus-quick-drawer-body {
   flex: 1 1 auto;
   overflow-y: auto;
-  min-height: 260px;
+  min-height: 0;
+  overscroll-behavior: contain;
 }
 .zupirus-quick-drawer-body .panel {
   border: none !important;

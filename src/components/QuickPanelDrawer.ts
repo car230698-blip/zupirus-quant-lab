@@ -34,23 +34,28 @@ export class QuickPanelDrawer {
   private readonly drawerEl: HTMLDivElement;
   private readonly menuEl: HTMLDivElement;
   private activePanelId: string | null = null;
-  private activePanel: Panel | null = null;
-  private originalParent: Node | null = null;
-  private originalNextSibling: Node | null = null;
-  private menuOpen = false;
+  private restorePanel: (() => void) | null = null;
+  private menuAnchor: HTMLElement | null = null;
+  private returnFocus: HTMLElement | null = null;
+  private panelRequest = 0;
   private readonly onDocClick: (e: MouseEvent) => void;
   private readonly onKeyDown: (e: KeyboardEvent) => void;
+  private readonly onResize: () => void;
 
   constructor(opts: QuickPanelDrawerOptions) {
     this.opts = opts;
 
     this.drawerEl = document.createElement('div');
     this.drawerEl.className = 'zupirus-quick-drawer';
+    this.drawerEl.setAttribute('role', 'dialog');
+    this.drawerEl.setAttribute('aria-labelledby', 'zupirus-quick-drawer-title');
     this.drawerEl.hidden = true;
 
     this.menuEl = document.createElement('div');
-    this.menuEl.style.cssText =
-      'position:fixed;top:76px;right:12px;width:min(330px,calc(100vw - 24px));max-height:calc(100dvh - 96px);overflow-y:auto;border-radius:10px;border:1px solid var(--border,#2a2a2a);background:var(--bg,#11161f);color:var(--text);box-shadow:0 16px 48px rgba(0,0,0,0.45);z-index:9985;padding:6px;';
+    this.menuEl.id = 'zupirus-quick-tools';
+    this.menuEl.className = 'zupirus-quick-tools';
+    this.menuEl.setAttribute('role', 'region');
+    this.menuEl.setAttribute('aria-label', 'Công cụ chuyên sâu');
     this.menuEl.hidden = true;
 
     this.drawerEl.addEventListener('click', (e) => {
@@ -65,19 +70,20 @@ export class QuickPanelDrawer {
       const toolBtn = target?.closest<HTMLElement>('[data-qtool-id]');
       if (toolBtn) {
         const pid = toolBtn.dataset.qtoolId || '';
+        const anchor = this.menuAnchor;
         this.closeMenu();
-        if (pid) void this.openPanel(pid);
+        if (pid) void this.openPanel(pid, anchor);
         return;
       }
       if (target?.closest('[data-qtool-fullgrid]')) {
-        this.closeMenu();
-        this.closeDrawer();
+        this.closeMenu(true);
+        this.closeDrawer(false);
         this.opts.onToggleFullGrid();
       }
     });
 
     this.onDocClick = (e: MouseEvent) => {
-      if (!this.menuOpen) return;
+      if (!this.menuAnchor) return;
       const t = e.target as Node | null;
       if (t && !this.menuEl.contains(t) && !(t instanceof Element && t.closest('[data-pulse-tools], [data-zchat-tools]'))) {
         this.closeMenu();
@@ -85,34 +91,54 @@ export class QuickPanelDrawer {
     };
 
     this.onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        if (this.menuOpen) this.closeMenu();
+      if (e.key === 'Escape' && !e.defaultPrevented) {
+        if (this.menuAnchor) this.closeMenu(true);
         else if (!this.drawerEl.hidden) this.closeDrawer();
       }
     };
+    this.onResize = () => this.positionMenu();
 
     document.addEventListener('click', this.onDocClick);
     document.addEventListener('keydown', this.onKeyDown);
+    window.addEventListener('resize', this.onResize);
     document.body.append(this.drawerEl, this.menuEl);
   }
 
-  public toggleMenu(anchorEl?: HTMLElement): void {
-    if (this.menuOpen) {
-      this.closeMenu();
+  public toggleMenu(anchorEl: HTMLElement): void {
+    if (this.menuAnchor === anchorEl) {
+      this.closeMenu(true);
       return;
     }
+    this.closeMenu();
     this.renderMenu();
-    if (anchorEl) {
-      const r = anchorEl.getBoundingClientRect();
-      this.menuEl.style.top = `${Math.max(40, Math.round(r.bottom + 6))}px`;
-    }
+    this.menuAnchor = anchorEl;
+    anchorEl.setAttribute('aria-expanded', 'true');
     this.menuEl.hidden = false;
-    this.menuOpen = true;
+    this.positionMenu();
+    this.menuEl.querySelector('button')?.focus();
   }
 
-  public closeMenu(): void {
+  private positionMenu(): void {
+    if (!this.menuAnchor) return;
+    const bounds = this.menuAnchor.getBoundingClientRect();
+    const gap = 6;
+    const edge = 8;
+    const mobileTabs = document.getElementById('mobileTabBar')?.getBoundingClientRect();
+    const viewportBottom = mobileTabs?.height ? mobileTabs.top : window.innerHeight;
+    const spaceAbove = bounds.top - gap - edge;
+    const spaceBelow = viewportBottom - bounds.bottom - gap - edge;
+    const openAbove = spaceBelow < this.menuEl.scrollHeight && spaceAbove > spaceBelow;
+    this.menuEl.style.maxHeight = `${Math.max(0, openAbove ? spaceAbove : spaceBelow)}px`;
+    this.menuEl.style.top = openAbove ? 'auto' : `${bounds.bottom + gap}px`;
+    this.menuEl.style.bottom = openAbove ? `${window.innerHeight - bounds.top + gap}px` : 'auto';
+  }
+
+  public closeMenu(restoreFocus = false): void {
+    const anchor = this.menuAnchor;
+    this.menuAnchor = null;
+    anchor?.setAttribute('aria-expanded', 'false');
     this.menuEl.hidden = true;
-    this.menuOpen = false;
+    if (restoreFocus) anchor?.focus();
   }
 
   private renderMenu(): void {
@@ -146,11 +172,15 @@ export class QuickPanelDrawer {
     );
   }
 
-  public async openPanel(panelId: string): Promise<void> {
+  public async openPanel(panelId: string, anchor?: HTMLElement | null): Promise<void> {
     if (this.activePanelId === panelId && !this.drawerEl.hidden) {
+      this.drawerEl.querySelector<HTMLButtonElement>('[data-qdrawer-close]')?.focus();
       return;
     }
-    this.restoreActivePanel();
+    this.restorePanel?.();
+    this.restorePanel = null;
+    this.returnFocus = anchor ?? (document.activeElement instanceof HTMLElement ? document.activeElement : null);
+    const request = ++this.panelRequest;
 
     const meta = QUICK_TOOLS.find((t) => t.panelId === panelId);
     const title = meta?.label || panelId;
@@ -162,19 +192,20 @@ export class QuickPanelDrawer {
       trustedHtml(
         `
         <div style="display:flex;align-items:center;justify-content:space-between;padding:9px 14px;border-bottom:1px solid var(--border);background:var(--surface,rgba(128,128,128,0.06));flex-shrink:0;">
-          <div style="font-size:12.5px;font-weight:700;color:var(--text);">📊 ${escapeHtml(title)}</div>
+          <div id="zupirus-quick-drawer-title" style="font-size:12.5px;font-weight:700;color:var(--text);">📊 ${escapeHtml(title)}</div>
           <button type="button" data-qdrawer-close="1" style="padding:2px 8px;border-radius:4px;border:1px solid var(--border);background:transparent;color:var(--text);font-size:12px;font-weight:700;cursor:pointer;">✕ Đóng</button>
         </div>
         <div class="zupirus-quick-drawer-body" data-qdrawer-body="1">
-          <div style="padding:24px;text-align:center;font-size:12px;color:var(--text-dim);">Đang tải dữ liệu bảng...</div>
+          <div role="status" style="padding:24px;text-align:center;font-size:12px;color:var(--text-dim);">Đang tải dữ liệu bảng...</div>
         </div>
         `,
         'QuickPanelDrawer loading shell',
       ),
     );
 
-    const panel = await this.opts.resolvePanel(panelId);
-    if (this.activePanelId !== panelId || this.drawerEl.hidden) return;
+    this.drawerEl.querySelector<HTMLButtonElement>('[data-qdrawer-close]')?.focus();
+    const panel = await this.opts.resolvePanel(panelId).catch(() => null);
+    if (request !== this.panelRequest) return;
 
     const body = this.drawerEl.querySelector<HTMLElement>('[data-qdrawer-body]');
     if (!body) return;
@@ -183,7 +214,7 @@ export class QuickPanelDrawer {
       setTrustedHtml(
         body,
         trustedHtml(
-          `<div style="padding:20px;text-align:center;font-size:12px;color:var(--text-dim);">Không tìm thấy bảng (${escapeHtml(panelId)}).</div>`,
+          `<div role="status" style="padding:20px;text-align:center;font-size:12px;color:var(--text-dim);">Không tải được bảng. Đóng bảng và thử lại.</div>`,
           'QuickPanelDrawer missing panel',
         ),
       );
@@ -191,9 +222,16 @@ export class QuickPanelDrawer {
     }
 
     const el = panel.getElement();
-    this.originalParent = el.parentNode;
-    this.originalNextSibling = el.nextSibling;
-    this.activePanel = panel;
+    const parent = el.parentNode;
+    const nextSibling = el.nextSibling;
+    const display = el.style.display;
+    const wasHidden = el.classList.contains('hidden');
+    this.restorePanel = () => {
+      el.style.display = display;
+      el.classList.toggle('hidden', wasHidden);
+      if (parent) parent.insertBefore(el, nextSibling?.parentNode === parent ? nextSibling : null);
+      else el.remove();
+    };
 
     el.style.display = '';
     el.classList.remove('hidden');
@@ -202,31 +240,22 @@ export class QuickPanelDrawer {
     this.opts.onAfterMountPanel?.(panelId, panel);
   }
 
-  public closeDrawer(): void {
-    this.restoreActivePanel();
+  public closeDrawer(restoreFocus = true): void {
+    this.panelRequest += 1;
+    this.restorePanel?.();
+    this.restorePanel = null;
     this.drawerEl.hidden = true;
     this.activePanelId = null;
-  }
-
-  private restoreActivePanel(): void {
-    if (!this.activePanel) return;
-    const el = this.activePanel.getElement();
-    if (this.originalParent) {
-      if (this.originalNextSibling && this.originalNextSibling.parentNode === this.originalParent) {
-        this.originalParent.insertBefore(el, this.originalNextSibling);
-      } else {
-        this.originalParent.appendChild(el);
-      }
-    }
-    this.activePanel = null;
-    this.originalParent = null;
-    this.originalNextSibling = null;
+    if (restoreFocus) this.returnFocus?.focus();
+    this.returnFocus = null;
   }
 
   public destroy(): void {
-    this.restoreActivePanel();
+    this.closeDrawer(false);
+    this.closeMenu();
     document.removeEventListener('click', this.onDocClick);
     document.removeEventListener('keydown', this.onKeyDown);
+    window.removeEventListener('resize', this.onResize);
     this.drawerEl.remove();
     this.menuEl.remove();
   }

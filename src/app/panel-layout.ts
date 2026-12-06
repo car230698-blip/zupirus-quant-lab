@@ -3461,43 +3461,23 @@ export class PanelLayoutManager implements AppModule {
   }
 
   public async ensureQuickPanel(key: string): Promise<Panel | null> {
-    const cfg = this.ctx.panelSettings[key];
-    if (cfg && !cfg.enabled) {
-      cfg.enabled = true;
-    }
-    const existing = this.ctx.panels[key];
-    if (existing) {
-      existing.toggle(true);
-      return existing;
-    }
     const panel = await this.loadRegisteredPanel(key);
     if (!panel || this.ctx.isDestroyed) return null;
+    if (panel.getElement().parentNode) return panel;
 
     const deferred = this.deferredPanelMounts.get(key);
-    if (deferred && !deferred.mounted) {
+    const grid = this.getPanelMountGrid(key) ?? deferred?.placeholder?.parentElement;
+    if (!grid || !this.mountPanelElement(grid, key, panel, deferred?.placeholder)) return null;
+    if (deferred) {
       deferred.observer?.disconnect();
-      deferred.observer = null;
       if (deferred.retryTimer !== null) {
         clearTimeout(deferred.retryTimer);
-        deferred.retryTimer = null;
       }
       this.clearDeferredOnlineListener(deferred);
-      const targetGrid = this.getPanelMountGrid(key) ?? (deferred.placeholder?.parentNode as HTMLElement | null);
-      if (targetGrid) {
-        this.mountPanelElement(targetGrid, key, panel, deferred.placeholder);
-      }
-      deferred.mounted = true;
-      deferred.placeholder = null;
       this.deferredPanelMounts.delete(key);
-    } else if (!panel.getElement().parentNode) {
-      const grid = this.getPanelMountGrid(key) ?? document.getElementById('panelsGrid');
-      if (grid) {
-        this.mountPanelElement(grid, key, panel);
-      }
     }
 
     this.afterPanelMounted(key, panel);
-    panel.toggle(true);
     return panel;
   }
 

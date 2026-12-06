@@ -1,5 +1,13 @@
 import { jsonResponse } from './_json-response.js';
 import { readJsonBatchFromUpstashWithStatus } from './_upstash-json.js';
+import {
+  asIsoTimestamp,
+  eventReleaseTimestamp,
+  extractQuotesArray,
+  getCalendarEventDate,
+  getEcbChangePct,
+  normalizeMarketNumber,
+} from './_zupirus-market-data.js';
 
 export const config = { runtime: 'edge' };
 
@@ -15,48 +23,88 @@ const PULSE_KEYS = [
   'economic:econ-calendar:v1',
 ];
 
-function extractQuotesArray(val) {
-  if (!val) return [];
-  if (Array.isArray(val)) return val;
-  if (Array.isArray(val.quotes)) return val.quotes;
-  if (Array.isArray(val.items)) return val.items;
-  if (Array.isArray(val.coins)) return val.coins;
-  if (Array.isArray(val.data)) return val.data;
-  return [];
+const MINUTE = 60_000;
+const INTRADAY_MAX_AGE = 30 * MINUTE;
+const DAILY_MAX_AGE = 4 * 24 * 60 * MINUTE;
+const EVENT_RELEASE_WINDOW = 15 * MINUTE;
+
+function normalizeQuote(quote, defaultSource) {
+  const price = normalizeMarketNumber(quote?.price ?? quote?.current_price ?? quote?.regularMarketPrice ?? quote?.value);
+  if (price === null || price <= 0) return null;
+  const declaredSource = quote.priceSource ?? quote.source;
+  const asOf = [quote.priceAt, quote.asOf, quote.regularMarketTime, quote.lastTradeAt, quote.last_updated,
+    quote.observationDate, quote.date].map(asIsoTimestamp).find(Boolean) ?? null;
+  return {
+    price,
+    changePct: normalizeMarketNumber(quote.changePct ?? quote.changePercent ?? quote.change_pct ?? quote.price_change_percentage_24h ?? quote.change),
+    asOf,
+    source: typeof declaredSource === 'string' && declaredSource.trim() ? declaredSource : defaultSource,
+  };
 }
 
-function findQuote(list, matchers) {
-  for (const m of matchers) {
-    const ml = m.toLowerCase();
-    const hit = list.find((q) => {
-      const sym = String(q?.symbol || q?.ticker || q?.id || '').toLowerCase();
-      const name = String(q?.name || '').toLowerCase();
-      return sym === ml || name === ml;
-    });
-    if (hit) {
-      const price = Number(hit.price ?? hit.current_price ?? hit.regularMarketPrice ?? hit.value);
-      const changePct = Number(
-        hit.changePercent ?? hit.change_pct ?? hit.price_change_percentage_24h ?? hit.change ?? 0,
-      );
-      if (Number.isFinite(price) && price > 0) {
-        return {
-          price,
-          changePct: Number.isFinite(changePct) ? changePct : null,
-        };
-      }
+function findQuote(list, matchers, source) {
+  for (const matcher of matchers) {
+    const expected = matcher.toLowerCase();
+    for (const quote of list) {
+      const symbol = String(quote?.symbol || quote?.ticker || quote?.id || '').toLowerCase();
+      if (symbol !== expected) continue;
+      const normalized = normalizeQuote(quote, source);
+      if (normalized) return { ...normalized, priceBasis: quote.priceBasis };
     }
   }
   return null;
 }
 
-function lastFredValue(val) {
-  const obs = val?.series?.observations || val?.observations || [];
-  if (!Array.isArray(obs) || obs.length === 0) return null;
-  for (let i = obs.length - 1; i >= 0; i--) {
-    const v = Number(obs[i]?.value);
-    if (Number.isFinite(v)) return v;
+function lastFredQuote(raw) {
+  const observations = raw?.series?.observations ?? raw?.observations;
+  if (!Array.isArray(observations)) return null;
+
+  // The FRED seeder publishes oldest to newest and excludes missing observations.
+  for (let i = observations.length - 1; i >= 0; i--) {
+    const observation = observations[i];
+    const quote = normalizeQuote(observation, 'FRED');
+    if (quote) return quote;
   }
   return null;
+}
+
+function withFreshness(quote, nowMs, maxAgeMs) {
+  return {
+    price: quote.price,
+    changePct: quote.changePct,
+    source: quote.source,
+    asOf: quote.asOf,
+    stale: quote.asOf === null ? null : nowMs - Date.parse(quote.asOf) > maxAgeMs,
+  };
+}
+
+function getNextEvent(raw, nowMs) {
+  const events = Array.isArray(raw?.events) ? raw.events : [];
+  const today = new Date(nowMs).toISOString().slice(0, 10);
+  const upcoming = [];
+
+  for (const event of events) {
+    const release = eventReleaseTimestamp(event);
+    const date = release === null ? getCalendarEventDate(event) : new Date(release).toISOString().slice(0, 10);
+    if (!date || (release === null ? date < today : release <= nowMs - EVENT_RELEASE_WINDOW)) continue;
+    upcoming.push({ event, date, release });
+  }
+
+  upcoming.sort((a, b) => a.date.localeCompare(b.date)
+    || (a.release ?? Number.MAX_SAFE_INTEGER) - (b.release ?? Number.MAX_SAFE_INTEGER));
+  const selected = upcoming.find(({ event }) => /^(high|3|red)$/i.test(String(event.impact ?? event.importance ?? '').trim()))
+    ?? upcoming[0];
+  if (!selected) return null;
+
+  const { event, date, release } = selected;
+  return {
+    title: String(event.event || event.title || '').slice(0, 60),
+    country: String(event.country || '').slice(0, 8),
+    date,
+    timestamp: release === null ? null : new Date(release).toISOString(),
+    estimate: event.estimate ?? '',
+    previous: event.previous ?? '',
+  };
 }
 
 export default async function handler(req) {
@@ -64,126 +112,91 @@ export default async function handler(req) {
     'Access-Control-Allow-Origin': req.headers.get('origin') || '*',
     'Access-Control-Allow-Methods': 'GET, OPTIONS',
     'Access-Control-Allow-Headers': 'Content-Type, Authorization, X-WorldMonitor-Key',
+    Vary: 'Origin',
   };
   if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: corsHeaders });
   if (req.method !== 'GET') return jsonResponse({ error: 'method_not_allowed' }, 405, corsHeaders);
 
   const batch = await readJsonBatchFromUpstashWithStatus(PULSE_KEYS, 3_500, true);
-  const [
-    commoditiesRes,
-    goldExtRes,
-    stocksRes,
-    cryptoRes,
-    ecbFxRes,
-    fredDgs10Res,
-    fredVixRes,
-    macroSigRes,
-    econCalRes,
-  ] = batch.map((b) => b.value);
+  const [commodities, goldExtended, stocks, crypto, ecbFx, fredDgs10, fredVix, macroSignals, econCalendar] =
+    batch.map((result) => result.value);
 
-  const commList = extractQuotesArray(commoditiesRes);
-  const stockList = extractQuotesArray(stocksRes);
-  const cryptoList = extractQuotesArray(cryptoRes);
-  const allQuotes = [...commList, ...stockList];
-
-  const drivers = Array.isArray(goldExtRes?.drivers) ? goldExtRes.drivers : [];
-  const dxyDriver = drivers.find((d) => String(d?.symbol || '').includes('DX-Y') || String(d?.label || '').includes('DXY'));
-  const tnxDriver = drivers.find((d) => String(d?.symbol || '').includes('TNX') || String(d?.label || '').includes('10Y'));
-
-  const xau =
-    findQuote(commList, ['GC=F', 'XAUUSD=X', 'XAUUSD', 'gold']) ||
-    (Number.isFinite(Number(goldExtRes?.gold?.price))
-      ? {
-          price: Number(goldExtRes.gold.price),
-          changePct: goldExtRes?.gold?.prevClose
-            ? ((Number(goldExtRes.gold.price) - Number(goldExtRes.gold.prevClose)) / Number(goldExtRes.gold.prevClose)) * 100
-            : null,
-        }
-      : null);
-
-  const dxy =
-    (dxyDriver && Number.isFinite(Number(dxyDriver.value))
-      ? { price: Number(dxyDriver.value), changePct: Number.isFinite(Number(dxyDriver.changePct)) ? Number(dxyDriver.changePct) : null }
-      : null) || findQuote(allQuotes, ['DX-Y.NYB', 'DXY']);
-
-  const fred10y = lastFredValue(fredDgs10Res);
-  const us10y =
-    (tnxDriver && Number.isFinite(Number(tnxDriver.value))
-      ? { price: Number(tnxDriver.value), changePct: Number.isFinite(Number(tnxDriver.changePct)) ? Number(tnxDriver.changePct) : null }
-      : null) ||
-    findQuote(allQuotes, ['^TNX']) ||
-    (fred10y !== null ? { price: fred10y, changePct: null } : null);
-
-  const ecbRates = ecbFxRes?.rates || {};
-  const eurusd =
-    findQuote(commList, ['EURUSD=X', 'EUR/USD']) ||
-    (Number.isFinite(Number(ecbRates?.EURUSD?.rate))
-      ? { price: Number(ecbRates.EURUSD.rate), changePct: Number.isFinite(Number(ecbRates.EURUSD.change1d)) ? Number(ecbRates.EURUSD.change1d) * 100 : null }
-      : null);
-
-  const usdjpy = findQuote(commList, ['USDJPY=X', 'USD/JPY']);
-  const gbpusd = findQuote(commList, ['GBPUSD=X', 'GBP/USD']);
-  const wti = findQuote(commList, ['CL=F', 'WTI']);
-  const btc = findQuote(cryptoList, ['btc', 'bitcoin', 'BTC-USD']);
-  const fredVix = lastFredValue(fredVixRes);
-  const vix = findQuote(allQuotes, ['^VIX', 'VIX']) || (fredVix !== null ? { price: fredVix, changePct: null } : null);
-
-  const tickers = [
-    xau && { id: 'XAUUSD', label: 'XAU/USD', price: xau.price, changePct: xau.changePct, decimals: 2, panelId: 'gold-intelligence' },
-    dxy && { id: 'DXY', label: 'DXY', price: dxy.price, changePct: dxy.changePct, decimals: 2, panelId: 'fx' },
-    us10y && { id: 'US10Y', label: 'US10Y', price: us10y.price, changePct: us10y.changePct, decimals: 2, suffix: '%', panelId: 'yield-curve' },
-    eurusd && { id: 'EURUSD', label: 'EUR/USD', price: eurusd.price, changePct: eurusd.changePct, decimals: 4, panelId: 'fx' },
-    usdjpy && { id: 'USDJPY', label: 'USD/JPY', price: usdjpy.price, changePct: usdjpy.changePct, decimals: 2, panelId: 'fx' },
-    gbpusd && { id: 'GBPUSD', label: 'GBP/USD', price: gbpusd.price, changePct: gbpusd.changePct, decimals: 4, panelId: 'fx' },
-    wti && { id: 'WTI', label: 'WTI', price: wti.price, changePct: wti.changePct, decimals: 2, prefix: '$', panelId: 'energy-complex' },
-    btc && { id: 'BTC', label: 'BTC', price: btc.price, changePct: btc.changePct, decimals: 0, prefix: '$', panelId: 'macro-signals' },
-    vix && { id: 'VIX', label: 'VIX', price: vix.price, changePct: vix.changePct, decimals: 2, panelId: 'fear-greed' },
-  ].filter(Boolean);
-
-  let regime = null;
-  if (macroSigRes && typeof macroSigRes === 'object' && macroSigRes.verdict) {
-    regime = {
-      verdict: String(macroSigRes.verdict),
-      bullishCount: Number(macroSigRes.bullishCount ?? 0),
-      totalCount: Number(macroSigRes.totalCount ?? 7),
-    };
-  }
-
-  // Next upcoming calendar event
-  let nextEvent = null;
-  const calEvents = Array.isArray(econCalRes?.events) ? econCalRes.events : [];
   const nowMs = Date.now();
-  const upcoming = calEvents
-    .map((ev) => {
-      const rawDt = ev?.date && ev?.time ? `${ev.date}T${ev.time}` : (ev?.date || '');
-      const ts = Date.parse(rawDt);
-      return { ev, ts };
-    })
-    .filter((x) => Number.isFinite(x.ts) && x.ts > nowMs - 15 * 60_000)
-    .sort((a, b) => a.ts - b.ts);
+  const commList = extractQuotesArray(commodities);
+  const stockList = extractQuotesArray(stocks);
+  const cryptoList = extractQuotesArray(crypto);
+  const allQuotes = [...commList, ...stockList];
+  const drivers = Array.isArray(goldExtended?.drivers) ? goldExtended.drivers : [];
+  const ecbEurUsd = ecbFx?.rates?.EURUSD;
+  const ecbQuote = normalizeQuote({
+    price: ecbEurUsd?.rate,
+    observationDate: ecbEurUsd?.date,
+    changePct: getEcbChangePct(ecbEurUsd?.rate, ecbEurUsd?.change1d),
+  }, 'ECB (tham chiếu)');
 
-  const highUpcoming = upcoming.find((x) => /high|3|red/i.test(String(x.ev?.impact || x.ev?.importance || ''))) || upcoming[0];
-  if (highUpcoming) {
-    nextEvent = {
-      title: String(highUpcoming.ev.event || highUpcoming.ev.title || '').slice(0, 60),
-      country: String(highUpcoming.ev.country || '').slice(0, 8),
-      timestamp: new Date(highUpcoming.ts).toISOString(),
-      estimate: highUpcoming.ev.estimate ?? '',
-      previous: highUpcoming.ev.previous ?? '',
-    };
-  }
+  const goldSpot = findQuote(allQuotes, ['XAUUSD=X', 'XAUUSD', 'XAU/USD'], 'Nguồn báo giá spot');
+  const goldHistory = goldExtended?.gold;
+  const goldPrice = normalizeMarketNumber(goldHistory?.price);
+  const goldPreviousClose = normalizeMarketNumber(goldHistory?.prevClose);
+  const goldFutures = findQuote(commList, ['GC=F'], 'Yahoo Finance')
+    ?? normalizeQuote({
+      ...goldHistory,
+      changePct: goldPrice !== null && goldPreviousClose !== null && goldPreviousClose > 0
+        ? (goldPrice - goldPreviousClose) / goldPreviousClose * 100
+        : null,
+    }, 'Yahoo Finance');
+  const dxy = findQuote(allQuotes, ['DX-Y.NYB', 'DXY'], 'Nguồn báo giá thị trường')
+    ?? findQuote(drivers, ['DX-Y.NYB'], 'Yahoo Finance');
+  const liveUs10y = findQuote(allQuotes, ['^TNX'], 'Nguồn báo giá thị trường')
+    ?? findQuote(drivers, ['^TNX'], 'Yahoo Finance');
+  const liveVix = findQuote(allQuotes, ['^VIX', 'VIX'], 'Yahoo Finance');
+  const spotEurUsd = findQuote(commList, ['EURUSD=X', 'EURUSD', 'EUR/USD'], 'Yahoo Finance');
+  const wti = findQuote(commList, ['CL=F', 'WTI'], 'Nguồn báo giá thị trường');
+  const wtiFutures = wti?.priceBasis === 'futures';
+
+  const rows = [
+    [goldSpot ?? goldFutures, { id: goldSpot ? 'XAUUSD' : 'GC', symbol: goldSpot ? 'XAUUSD' : 'GC=F', label: goldSpot ? 'XAU/USD' : 'Vàng futures', decimals: 2, panelId: 'gold-intelligence' }, INTRADAY_MAX_AGE],
+    [dxy, { id: 'DXY', symbol: 'DXY', label: 'DXY', decimals: 2, panelId: 'fx' }, INTRADAY_MAX_AGE],
+    [liveUs10y ?? lastFredQuote(fredDgs10), { id: 'US10Y', symbol: 'US10Y', label: 'US10Y', decimals: 2, suffix: '%', panelId: 'yield-curve' }, liveUs10y ? INTRADAY_MAX_AGE : DAILY_MAX_AGE],
+    [spotEurUsd ?? ecbQuote, { id: 'EURUSD', symbol: 'EURUSD', label: 'EUR/USD', decimals: 4, panelId: 'fx' }, spotEurUsd ? INTRADAY_MAX_AGE : DAILY_MAX_AGE],
+    [findQuote(commList, ['USDJPY=X', 'USDJPY', 'USD/JPY'], 'Yahoo Finance'), { id: 'USDJPY', symbol: 'USDJPY', label: 'USD/JPY', decimals: 2, panelId: 'fx' }, INTRADAY_MAX_AGE],
+    [findQuote(commList, ['GBPUSD=X', 'GBPUSD', 'GBP/USD'], 'Yahoo Finance'), { id: 'GBPUSD', symbol: 'GBPUSD', label: 'GBP/USD', decimals: 4, panelId: 'fx' }, INTRADAY_MAX_AGE],
+    [wti, { id: 'WTI', symbol: wtiFutures ? 'CL=F' : 'WTI', label: wtiFutures ? 'WTI futures' : wti?.priceBasis === 'spot' ? 'WTI spot' : 'WTI', decimals: 2, prefix: '$', panelId: 'energy-complex' }, wti?.priceBasis === 'spot' ? DAILY_MAX_AGE : INTRADAY_MAX_AGE],
+    [findQuote(cryptoList, ['btc', 'bitcoin', 'BTC-USD'], 'Nguồn báo giá crypto'), { id: 'BTC', symbol: 'BTC', label: 'BTC', decimals: 0, prefix: '$', panelId: 'macro-signals' }, INTRADAY_MAX_AGE],
+    [liveVix ?? lastFredQuote(fredVix), { id: 'VIX', symbol: 'VIX', label: 'VIX', decimals: 2, panelId: 'fear-greed' }, liveVix ? INTRADAY_MAX_AGE : DAILY_MAX_AGE],
+  ];
+  const tickers = rows.flatMap(([quote, ticker, maxAgeMs]) =>
+    quote ? [{ ...ticker, ...withFreshness(quote, nowMs, maxAgeMs) }] : []);
+
+  const regime = typeof macroSignals?.verdict === 'string' && macroSignals.verdict
+    ? {
+      verdict: macroSignals.verdict,
+      bullishCount: normalizeMarketNumber(macroSignals.bullishCount) ?? 0,
+      totalCount: normalizeMarketNumber(macroSignals.totalCount) ?? 0,
+    }
+    : null;
+  const nextEvent = getNextEvent(econCalendar, nowMs);
+  const hasReadError = batch.some((result) => result.status === 'error');
+  const hasData = tickers.length > 0 || regime !== null || nextEvent !== null;
+  const outage = hasReadError && !hasData;
+  const status = !hasData ? 'unavailable'
+    : (hasReadError || tickers.length < rows.length) ? 'partial' : 'ok';
+  const updatedAt = tickers.reduce((latest, ticker) =>
+    ticker.asOf && (!latest || ticker.asOf > latest) ? ticker.asOf : latest, null);
 
   return jsonResponse(
     {
       tickers,
       regime,
       nextEvent,
-      updatedAt: new Date().toISOString(),
+      updatedAt,
+      generatedAt: new Date(nowMs).toISOString(),
+      status,
     },
-    200,
+    outage ? 503 : 200,
     {
       ...corsHeaders,
-      'Cache-Control': 'public, max-age=30, stale-while-revalidate=60',
+      'Cache-Control': hasReadError ? 'no-store' : 'public, max-age=30, stale-while-revalidate=60',
     },
   );
 }

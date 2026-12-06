@@ -1,5 +1,7 @@
 {
-  "buildCommand": "node scripts/check-crawlable-live-pulse.mjs && node scripts/github-stars-snapshot.mjs && npm run build:full",
+  "installCommand": "npm ci",
+  "buildCommand": "npm run build:finance",
+  "outputDirectory": "dist",
   "ignoreCommand": "bash scripts/vercel-ignore.sh",
   "crons": [],
   "redirects": [
@@ -149,6 +151,7 @@
     { "source": "/embed/", "destination": "/embed", "permanent": true }
   ],
   "rewrites": [
+    { "source": "/", "has": [{ "type": "host", "value": "^app\\.zupirus\\.com$" }], "destination": "/dashboard.html" },
     { "source": "/plugin/assets/boot-:attempt([0-9]+)/:asset([a-zA-Z0-9_.-]+\\.js)", "destination": "/plugin/assets/:asset" },
     { "source": "/robots.txt", "has": [{ "type": "host", "value": "^(?:tech|finance|commodity|happy|energy)\\.worldmonitor\\.app$" }], "destination": "/robots.variant.txt" },
     { "source": "/robots.txt", "has": [{ "type": "host", "value": "^api\\.worldmonitor\\.app$" }], "destination": "/robots.api.txt" },

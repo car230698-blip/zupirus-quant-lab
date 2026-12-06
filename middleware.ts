@@ -8,7 +8,6 @@ import {
   rewriteDocsLocaleHtml,
   shouldTransformDocsUpstreamHtml,
 } from './src/config/docs-locale-seo';
-import { getRootlessDocsDestination } from './src/config/docs-root-redirects';
 import agentRequestPolicy from './shared/agent-request-policy.json';
 import { isMcpProductionAliasPath, normalizeMcpHost } from './shared/mcp-host-policy';
 import { chokepointStatusViewModel } from './scripts/crawlable-live-tools.mjs';
@@ -365,15 +364,6 @@ function route(request: Request) {
         'Vercel-CDN-Cache-Control': 'no-store',
       },
     });
-  }
-
-  if (request.method === 'GET' || request.method === 'HEAD') {
-    const docsDestination = getRootlessDocsDestination(path);
-    if (docsDestination) {
-      const canonicalUrl = new URL(docsDestination);
-      canonicalUrl.search = url.search;
-      return Response.redirect(canonicalUrl.toString(), 308);
-    }
   }
 
   // Every upstream docs response goes through the cookie filter. The two

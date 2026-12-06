@@ -13,6 +13,7 @@ const ORIGIN_ENCODER = new TextEncoder();
 
 const PRODUCTION_PATTERNS: RegExp[] = [
   APP_ORIGIN_PATTERN,
+  /^https:\/\/app\.zupirus\.com$/,
   /^https?:\/\/tauri\.localhost(:\d+)?$/,
   /^https?:\/\/[a-z0-9-]+\.tauri\.localhost(:\d+)?$/i,
   /^tauri:\/\/localhost$/,

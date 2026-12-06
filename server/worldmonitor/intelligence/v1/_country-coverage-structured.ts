@@ -367,7 +367,8 @@ async function collectEarthquakes(req: StructuredRequest, box: CountryBox | null
       const matches = inBox(box, quake.location?.latitude, quake.location?.longitude)
         || (typeof quake.place === 'string' && mentionsCountry(quake.place, mentionTerms));
       if (!matches) continue;
-      if (!Number.isFinite(quake.occurredAt) || quake.occurredAt < req.cutoffMs) continue;
+      if (quake.occurredAt === undefined || !Number.isFinite(quake.occurredAt) || quake.occurredAt < req.cutoffMs) continue;
+      if (quake.magnitude === undefined || !Number.isFinite(quake.magnitude)) continue;
       incidents.push({
         timestamp: quake.occurredAt,
         lane: 'natural',

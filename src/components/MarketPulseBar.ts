@@ -1,50 +1,73 @@
-import { escapeHtml } from '@/utils/sanitize';
-import { setTrustedHtml, trustedHtml } from '@/utils/dom-utils';
-import { toApiUrl } from '@/services/runtime';
-import { createTimeoutSignal } from '@/services/timeout-signal';
+import { startSmartPollLoop, toApiUrl, type SmartPollLoopHandle } from '@/services/runtime';
+import { combineAbortSignals, createTimeoutSignal } from '@/services/timeout-signal';
 
 interface PulseTicker {
   id: string;
+  symbol: string;
   label: string;
   price: number;
   changePct: number | null;
+  source: string;
+  asOf: string | null;
+  stale: boolean | null;
   decimals?: number;
   prefix?: string;
   suffix?: string;
-  panelId?: string;
+  panelId: string;
 }
 
 interface PulseData {
   tickers: PulseTicker[];
-  regime: { verdict: string; bullishCount: number; totalCount: number } | null;
-  nextEvent: { title: string; country: string; timestamp: string; estimate?: string } | null;
-  updatedAt: string;
+  nextEvent: { title: string; country: string; date: string; timestamp: string | null } | null;
+  status: 'ok' | 'partial' | 'unavailable';
 }
 
 export interface MarketPulseBarOptions {
-  onSelectPanel: (panelId: string) => void;
-  onAskAiSymbol: (symbolLabel: string) => void;
-  onToggleToolsMenu: (anchorEl: HTMLElement) => void;
+  onSelectPanel: (panelId: string, trigger: HTMLButtonElement) => void;
+  onAskAiSymbol: (symbol: string) => void;
+  onToggleToolsMenu: (anchorEl: HTMLButtonElement) => void;
 }
 
+interface TickerView {
+  el: HTMLDivElement;
+  detail: HTMLButtonElement;
+  label: HTMLSpanElement;
+  price: HTMLSpanElement;
+  change: HTMLSpanElement;
+  freshness: HTMLSpanElement;
+  ask: HTMLButtonElement;
+}
+
+const observationFormat = new Intl.DateTimeFormat('vi-VN', {
+  dateStyle: 'short',
+  timeStyle: 'short',
+  timeZone: 'Asia/Ho_Chi_Minh',
+});
+
 function currentFxSessionVi(): { label: string; color: string } {
-  const h = new Date().getUTCHours();
-  // London + NY overlap: 12:00–16:59 UTC
+  const now = new Date();
+  const h = now.getUTCHours();
+  const day = now.getUTCDay();
+  if (day === 6 || (day === 0 && h < 21) || (day === 5 && h >= 22)) {
+    return { label: 'FX nghỉ cuối tuần', color: 'var(--text-dim)' };
+  }
   if (h >= 12 && h < 17) return { label: 'Giao thoa Âu–Mỹ', color: '#f59e0b' };
-  // London session: 07:00–11:59 UTC
   if (h >= 7 && h < 12) return { label: 'Phiên Âu', color: '#10b981' };
-  // US session: 17:00–21:59 UTC
   if (h >= 17 && h < 22) return { label: 'Phiên Mỹ', color: '#3b82f6' };
-  // Asian / Tokyo / Sydney session: 22:00–06:59 UTC
   return { label: 'Phiên Á', color: '#8b5cf6' };
 }
 
 function formatTickerPrice(t: PulseTicker): string {
-  const dec = t.decimals ?? 2;
-  const formatted = t.price >= 10_000 && dec === 0
-    ? Math.round(t.price).toLocaleString('en-US')
-    : t.price.toLocaleString('en-US', { minimumFractionDigits: dec, maximumFractionDigits: dec });
+  const decimals = t.decimals ?? 2;
+  const formatted = t.price.toLocaleString('en-US', { minimumFractionDigits: decimals, maximumFractionDigits: decimals });
   return `${t.prefix || ''}${formatted}${t.suffix || ''}`;
+}
+
+function formatObservation(value: string | null): string {
+  if (!value) return 'Chưa rõ thời điểm';
+  if (/^\d{4}-\d{2}-\d{2}$/.test(value)) return value;
+  const timestamp = Date.parse(value);
+  return Number.isFinite(timestamp) ? observationFormat.format(timestamp) : 'Chưa rõ thời điểm';
 }
 
 function formatCountdown(iso: string): string {
@@ -53,131 +76,182 @@ function formatCountdown(iso: string): string {
   if (diffMs <= 0 && diffMs > -15 * 60_000) return 'ĐANG CÔNG BỐ';
   if (diffMs <= 0) return '';
   const mins = Math.floor(diffMs / 60_000);
-  if (mins < 60) return `còn ${mins}p`;
-  const hrs = Math.floor(mins / 60);
-  const remM = mins % 60;
-  if (hrs < 24) return `còn ${hrs}g${remM > 0 ? `${remM}p` : ''}`;
-  return `còn ${Math.floor(hrs / 24)}n`;
+  if (mins < 1) return 'còn <1 phút';
+  if (mins < 60) return `còn ${mins} phút`;
+  const hours = Math.floor(mins / 60);
+  if (hours < 24) return `còn ${hours} giờ ${mins % 60} phút`;
+  return `còn ${Math.floor(hours / 24)} ngày`;
+}
+
+function button(className: string, text = ''): HTMLButtonElement {
+  const el = document.createElement('button');
+  el.type = 'button';
+  el.className = className;
+  el.textContent = text;
+  return el;
+}
+
+function span(className: string): HTMLSpanElement {
+  const el = document.createElement('span');
+  el.className = className;
+  return el;
 }
 
 export class MarketPulseBar {
-  private readonly el: HTMLDivElement;
-  private readonly opts: MarketPulseBarOptions;
+  private readonly el = document.createElement('div');
+  private readonly scroll = document.createElement('div');
+  private readonly session = span('zupirus-pulse-session');
+  private readonly status = span('zupirus-pulse-status');
+  private readonly calendar = button('zupirus-pulse-pill zupirus-pulse-calendar');
+  private readonly rows = new Map<string, TickerView>();
+  private readonly poll: SmartPollLoopHandle;
+  private readonly clockTimer: ReturnType<typeof setInterval>;
   private data: PulseData | null = null;
-  private pollTimer: ReturnType<typeof setInterval> | null = null;
-  private clockTimer: ReturnType<typeof setInterval> | null = null;
+  private unavailable = false;
 
-  constructor(hostAfterEl: Element, opts: MarketPulseBarOptions) {
-    this.opts = opts;
-    this.el = document.createElement('div');
+  constructor(hostAfterEl: Element, private readonly opts: MarketPulseBarOptions) {
     this.el.className = 'zupirus-pulse-bar';
+    this.el.setAttribute('role', 'region');
+    this.el.setAttribute('aria-label', 'Diễn biến thị trường');
+    this.session.title = 'Phiên FX ước tính theo giờ UTC';
+    this.scroll.className = 'zupirus-pulse-scroll';
+    this.status.setAttribute('role', 'status');
+    this.calendar.dataset.pulseCalendar = '1';
+    this.calendar.addEventListener('click', () => opts.onSelectPanel('economic-calendar', this.calendar));
+    const tools = button('zupirus-pulse-tools', 'Công cụ');
+    tools.dataset.pulseTools = '1';
+    tools.setAttribute('aria-expanded', 'false');
+    tools.setAttribute('aria-controls', 'zupirus-quick-tools');
+    tools.addEventListener('click', () => opts.onToggleToolsMenu(tools));
+    this.scroll.append(this.session, this.status, this.calendar);
+    this.el.append(this.scroll, tools);
 
-    this.el.addEventListener('click', (e) => {
-      const target = e.target as HTMLElement | null;
-      const toolsBtn = target?.closest<HTMLElement>('[data-pulse-tools]');
-      if (toolsBtn) {
-        this.opts.onToggleToolsMenu(toolsBtn);
-        return;
-      }
-      const calBtn = target?.closest<HTMLElement>('[data-pulse-calendar]');
-      if (calBtn) {
-        this.opts.onSelectPanel('economic-calendar');
-        return;
-      }
-      const aiSymBtn = target?.closest<HTMLElement>('[data-pulse-ai]');
-      if (aiSymBtn) {
-        e.stopPropagation();
-        const sym = aiSymBtn.dataset.pulseAi || '';
-        if (sym) this.opts.onAskAiSymbol(sym);
-        return;
-      }
-      const pill = target?.closest<HTMLElement>('[data-pulse-panel]');
-      if (pill) {
-        const pid = pill.dataset.pulsePanel || '';
-        if (pid) this.opts.onSelectPanel(pid);
-      }
-    });
-
+    this.renderClock();
+    this.renderStatus();
     hostAfterEl.insertAdjacentElement('afterend', this.el);
-    this.render();
-    void this.fetchPulse();
-    this.pollTimer = setInterval(() => { void this.fetchPulse(); }, 60_000);
-    this.clockTimer = setInterval(() => { this.render(); }, 30_000);
+    this.poll = startSmartPollLoop(({ signal }) => this.fetchPulse(signal), {
+      intervalMs: 60_000,
+      pauseWhenHidden: true,
+      refreshOnVisible: true,
+      runImmediately: true,
+    });
+    this.clockTimer = setInterval(() => this.renderClock(), 30_000);
   }
 
-  private async fetchPulse(): Promise<void> {
+  private async fetchPulse(signal?: AbortSignal): Promise<void> {
+    const timeout = createTimeoutSignal(8_000);
     try {
-      const res = await fetch(toApiUrl('/api/market-pulse'), {
-        signal: createTimeoutSignal(8_000),
+      const response = await fetch(toApiUrl('/api/market-pulse'), {
+        signal: signal ? combineAbortSignals([signal, timeout]) : timeout,
       });
-      if (!res.ok) return;
-      this.data = (await res.json()) as PulseData;
-      this.render();
+      if (!response.ok) throw new Error('Market pulse unavailable');
+      const data = await response.json() as PulseData;
+      if (signal?.aborted) return;
+      if (!Array.isArray(data.tickers)) throw new Error('Invalid market pulse response');
+      this.unavailable = data.status === 'unavailable';
+      if (!this.unavailable || !this.data) this.data = data;
     } catch {
-      // Keep last good pulse data on transient network blip
+      if (signal?.aborted) return;
+      this.unavailable = true;
+    }
+    this.renderTickers();
+    this.renderStatus();
+    this.renderClock();
+  }
+
+  private renderStatus(): void {
+    const status = this.unavailable
+      ? this.data?.tickers.length ? 'Mất kết nối · Giá cũ' : 'Chưa có giá'
+      : !this.data ? 'Đang tải giá…'
+        : !this.data.tickers.length ? 'Chưa có giá'
+          : this.data.status === 'partial' ? 'Thiếu dữ liệu' : '';
+    if (this.status.textContent !== status) this.status.textContent = status;
+    this.status.hidden = !status;
+  }
+
+  private renderClock(): void {
+    const session = currentFxSessionVi();
+    this.session.textContent = session.label;
+    this.session.style.color = session.color;
+    const event = this.data?.nextEvent;
+    const remaining = event?.timestamp
+      ? formatCountdown(event.timestamp)
+      : event?.date && event.date >= new Date().toISOString().slice(0, 10) ? event.date : '';
+    this.calendar.hidden = !event || !remaining;
+    if (!event || !remaining) return;
+    const title = [event.country, event.title].filter(Boolean).join(' · ');
+    this.calendar.textContent = `⏱ ${remaining} · ${title}`;
+    this.calendar.title = event.timestamp
+      ? `${title} · ${formatObservation(event.timestamp)} (giờ Việt Nam)`
+      : `${title} · ${event.date} · Chưa có giờ công bố`;
+    this.calendar.setAttribute('aria-label', `Mở lịch kinh tế. ${this.calendar.title}`);
+  }
+
+  private renderTickers(): void {
+    const tickers = this.data?.tickers ?? [];
+    const remaining = new Set(this.rows.keys());
+    let preceding: Element = this.status;
+    for (const ticker of tickers) {
+      remaining.delete(ticker.id);
+      const row = this.rows.get(ticker.id) ?? this.createTicker(ticker.id);
+      this.updateTicker(row, ticker);
+      if (preceding.nextElementSibling !== row.el) preceding.after(row.el);
+      preceding = row.el;
+    }
+    for (const id of remaining) {
+      this.rows.get(id)?.el.remove();
+      this.rows.delete(id);
     }
   }
 
-  private render(): void {
-    const sess = currentFxSessionVi();
-    const tickers = this.data?.tickers ?? [];
+  private createTicker(id: string): TickerView {
+    const el = document.createElement('div');
+    el.className = 'zupirus-pulse-ticker';
+    const detail = button('zupirus-pulse-pill');
+    const label = span('zupirus-pulse-label');
+    const price = span('zupirus-pulse-price');
+    const change = span('zupirus-pulse-change');
+    const freshness = span('zupirus-pulse-freshness');
+    detail.append(label, price, change, freshness);
+    detail.addEventListener('click', () => {
+      if (detail.dataset.pulsePanel) this.opts.onSelectPanel(detail.dataset.pulsePanel, detail);
+    });
+    const ask = button('zupirus-pulse-pill zupirus-pulse-ask', '✦');
+    ask.addEventListener('click', () => {
+      if (ask.dataset.pulseAi) this.opts.onAskAiSymbol(ask.dataset.pulseAi);
+    });
+    el.append(detail, ask);
+    const row = { el, detail, label, price, change, freshness, ask };
+    this.rows.set(id, row);
+    return row;
+  }
 
-    const tickersHtml = tickers.length === 0
-      ? `<span style="color:var(--text-dim);font-size:11px;padding-left:4px;">Đang đồng bộ giá trực tiếp...</span>`
-      : tickers.map((t) => {
-          const chg = t.changePct;
-          const chgColor = chg == null ? 'var(--text-dim)' : chg >= 0 ? '#10b981' : '#ef4444';
-          const chgText = chg == null ? '' : `<span style="color:${chgColor};font-weight:600;">${chg >= 0 ? '+' : ''}${chg.toFixed(2)}%</span>`;
-          return `
-            <div class="zupirus-pulse-pill" data-pulse-panel="${escapeHtml(t.panelId || 'fx')}" title="Bấm mở bảng chi tiết · Bấm ✦ để hỏi AI về ${escapeHtml(t.label)}">
-              <span style="font-weight:700;color:var(--text-dim);font-size:10.5px;">${escapeHtml(t.label)}</span>
-              <span style="font-weight:700;color:var(--text);">${escapeHtml(formatTickerPrice(t))}</span>
-              ${chgText}
-              <span data-pulse-ai="${escapeHtml(t.label)}" title="Hỏi AI về ${escapeHtml(t.label)}" style="margin-left:2px;padding:0 3px;border-radius:3px;color:#10b981;font-size:10px;font-weight:700;">✦</span>
-            </div>
-          `;
-        }).join('');
-
-    let eventHtml = '';
-    if (this.data?.nextEvent) {
-      const ev = this.data.nextEvent;
-      const cd = formatCountdown(ev.timestamp);
-      if (cd) {
-        eventHtml = `
-          <button type="button" class="zupirus-pulse-pill" data-pulse-calendar="1" style="border-color:rgba(245,158,11,0.4);background:rgba(245,158,11,0.08);" title="Mở Lịch kinh tế">
-            <span style="color:#f59e0b;font-weight:700;">⏱ ${escapeHtml(cd)}</span>
-            <span style="color:var(--text);max-width:150px;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(ev.country ? `${ev.country}: ` : '')}${escapeHtml(ev.title)}</span>
-          </button>
-        `;
-      }
-    }
-
-    setTrustedHtml(
-      this.el,
-      trustedHtml(
-        `
-        <div class="zupirus-pulse-scroll">
-          <span style="display:inline-flex;align-items:center;gap:5px;padding:2px 8px;border-radius:4px;background:rgba(128,128,128,0.1);font-weight:700;font-size:10.5px;color:${sess.color};white-space:nowrap;">
-            <span style="width:6px;height:6px;border-radius:50%;background:${sess.color};"></span>
-            ${escapeHtml(sess.label)}
-          </span>
-          ${tickersHtml}
-          ${eventHtml}
-        </div>
-        <div style="display:flex;align-items:center;gap:6px;flex-shrink:0;">
-          <button type="button" data-pulse-tools="1" style="display:inline-flex;align-items:center;gap:5px;padding:4px 10px;border-radius:5px;border:1px solid rgba(16,185,129,0.45);background:rgba(16,185,129,0.1);color:#10b981;font-size:11.5px;font-weight:700;cursor:pointer;white-space:nowrap;">
-            📊 Công cụ chuyên sâu ▾
-          </button>
-        </div>
-        `,
-        'MarketPulseBar escaped render',
-      ),
-    );
+  private updateTicker(row: TickerView, ticker: PulseTicker): void {
+    const price = formatTickerPrice(ticker);
+    const change = ticker.changePct ?? null;
+    const changeText = change === null ? '' : `${change > 0 ? '+' : ''}${change.toFixed(2)}%`;
+    const freshness = this.unavailable || ticker.stale === true ? 'Giá cũ'
+      : ticker.stale == null ? 'Chưa rõ giờ' : '';
+    row.detail.dataset.pulsePanel = ticker.panelId;
+    row.label.textContent = ticker.label;
+    row.price.textContent = price;
+    row.change.textContent = changeText;
+    row.change.classList.toggle('positive', change !== null && change > 0);
+    row.change.classList.toggle('negative', change !== null && change < 0);
+    row.change.hidden = !changeText;
+    row.freshness.textContent = freshness;
+    row.freshness.hidden = !freshness;
+    const provenance = [ticker.source, formatObservation(ticker.asOf)].filter(Boolean).join(' · ');
+    row.detail.title = provenance;
+    row.detail.setAttribute('aria-label', [`Mở bảng ${ticker.label}`, price, changeText, freshness, provenance].filter(Boolean).join('. '));
+    row.ask.dataset.pulseAi = ticker.symbol || ticker.id;
+    row.ask.title = `Hỏi AI về ${ticker.label}`;
+    row.ask.setAttribute('aria-label', row.ask.title);
   }
 
   public destroy(): void {
-    if (this.pollTimer) clearInterval(this.pollTimer);
-    if (this.clockTimer) clearInterval(this.clockTimer);
+    this.poll.stop();
+    clearInterval(this.clockTimer);
     this.el.remove();
   }
 }

@@ -2342,6 +2342,31 @@ export class App {
     }
   }
 
+  private applyDashboardAction(action: unknown, signal?: AbortSignal) {
+    return runDashboardActionBinding(this.state, action, {
+      waitForUiReady: () => this.waitForDashboardReady(false, signal),
+      waitForMapReady: () => this.waitForDashboardReady(true, signal),
+      getMapAuthorityToken: () => this.state.map?.getViewportAuthorityToken() ?? 0,
+      signal,
+      applierOptions: {
+        getPanelConfig: (panelId) => getEffectivePanelConfig(panelId, SITE_VARIANT),
+        isPanelAllowed: (panelId, config) => (
+          isPanelEntitled(panelId, config, hasPremiumAccess(getAuthState()))
+        ),
+        hasPremiumAccess: () => hasPremiumAccess(getAuthState()),
+        applyViewChange: (viewAction) => {
+          if (viewAction.view) trackMapViewChange(viewAction.view);
+        },
+        getMapLayerRuntimeAvailability: this.getMapLayerRuntimeAvailability,
+        applyLayerChange: (layer, enabled, source) => (
+          this.eventHandlers.applyMapLayerChange(layer, enabled, source)
+        ),
+        requireMapModePersistence: true,
+      },
+      syncUrlStateNow: () => this.eventHandlers.syncUrlStateNow(),
+    });
+  }
+
   public getWebMcpBindings(): WebMcpAppBindings {
     return {
       openCountryBriefByCode: (code, country, execution) => (
@@ -2403,30 +2428,7 @@ export class App {
         throwIfWebMcpAborted(execution?.signal);
         return applyWebMcpOpenAlerts(this.state, SITE_VARIANT);
       },
-      applyDashboardAction: async (action, execution) => {
-        return runDashboardActionBinding(this.state, action, {
-          waitForUiReady: () => this.waitForDashboardReady(false, execution?.signal),
-          waitForMapReady: () => this.waitForDashboardReady(true, execution?.signal),
-          getMapAuthorityToken: () => this.state.map?.getViewportAuthorityToken() ?? 0,
-          signal: execution?.signal,
-          applierOptions: {
-            getPanelConfig: (panelId) => getEffectivePanelConfig(panelId, SITE_VARIANT),
-            isPanelAllowed: (panelId, config) => (
-              isPanelEntitled(panelId, config, hasPremiumAccess(getAuthState()))
-            ),
-            hasPremiumAccess: () => hasPremiumAccess(getAuthState()),
-            applyViewChange: (viewAction) => {
-              if (viewAction.view) trackMapViewChange(viewAction.view);
-            },
-            getMapLayerRuntimeAvailability: this.getMapLayerRuntimeAvailability,
-            applyLayerChange: (layer, enabled, source) => (
-              this.eventHandlers.applyMapLayerChange(layer, enabled, source)
-            ),
-            requireMapModePersistence: true,
-          },
-          syncUrlStateNow: () => this.eventHandlers.syncUrlStateNow(),
-        });
-      },
+      applyDashboardAction: (action, execution) => this.applyDashboardAction(action, execution?.signal),
       selectPanelTab: async (panelId, tab, execution) => {
         return selectWebMcpPanelTab(this.state.panels, panelId, tab, {
           waitForUiReady: () => this.waitForDashboardReady(false, execution?.signal),
@@ -3331,19 +3333,8 @@ export class App {
 
       this.quickPanelDrawer = new QuickPanelDrawer({
         resolvePanel: (panelId) => this.panelLayout.ensureQuickPanel(panelId),
-        onAfterMountPanel: (panelId, panel) => {
-          const anyPanel = panel as unknown as { fetchData?: () => Promise<unknown>; refresh?: () => void };
-          if (typeof anyPanel.fetchData === 'function') {
-            void anyPanel.fetchData();
-          }
-          if (panelId === 'energy-complex') {
-            void this.dataLoader.loadMarkets();
-            void this.dataLoader.loadOilAnalytics();
-          } else if (panelId === 'polymarket') {
-            void this.dataLoader.loadPredictions();
-          } else if (panelId === 'supply-chain') {
-            void this.dataLoader.loadSupplyChain();
-          } else if (panelId === 'cii') {
+        onAfterMountPanel: (panelId) => {
+          if (panelId === 'cii') {
             void this.dataLoader.loadAllData();
           }
           void this.primeVisiblePanelData(false);
@@ -3355,17 +3346,25 @@ export class App {
       });
 
       const headerEl = this.state.container.querySelector('.header');
+      const isCompactViewport = (): boolean => window.matchMedia('(max-width: 959px)').matches;
+      const closeCompactChat = (): void => {
+        if (isCompactViewport()) this.zupirusAiChat?.close();
+      };
       if (headerEl) {
         this.marketPulseBar = new MarketPulseBar(headerEl, {
-          onSelectPanel: (panelId) => {
-            void this.quickPanelDrawer?.openPanel(panelId);
+          onSelectPanel: (panelId, trigger) => {
+            closeCompactChat();
+            void this.quickPanelDrawer?.openPanel(panelId, trigger);
           },
-          onAskAiSymbol: (symLabel) => {
+          onAskAiSymbol: (symbol) => {
+            this.quickPanelDrawer?.closeDrawer(false);
+            this.quickPanelDrawer?.closeMenu();
             this.zupirusAiChat?.openAndAsk(
-              `Phân tích chuyên sâu & chấm điểm ${symLabel} lúc này theo toàn bộ dữ liệu live trên hệ thống`,
+              `Phân tích ${symbol} dựa trên dữ liệu hiện có. Nêu nguồn và thời điểm quan sát.`,
             );
           },
           onToggleToolsMenu: (anchorEl) => {
+            closeCompactChat();
             this.quickPanelDrawer?.toggleMenu(anchorEl);
           },
         });
@@ -3373,6 +3372,7 @@ export class App {
 
       const executeAiAction = (action: ZupirusAiAction): void => {
         if (this.state.isDestroyed) return;
+        closeCompactChat();
         switch (action.type) {
           case 'open_quick_panel':
             void this.quickPanelDrawer?.openPanel(action.panelId);
@@ -3399,16 +3399,17 @@ export class App {
             break;
           }
           case 'fly_to_chokepoint':
-            this.state.mapLayers.waterways = true;
             this.state.map?.enableLayer('waterways');
             this.state.map?.openChokepoint(action.id);
             break;
           case 'toggle_layer':
-            this.eventHandlers.applyMapLayerChange(
-              action.layer as keyof typeof this.state.mapLayers,
-              action.enabled,
-              'programmatic',
-            );
+            void this.applyDashboardAction({ type: 'set_layers', layers: { [action.layer]: action.enabled } })
+              .then((result) => {
+                if (!result.ok && !this.state.isDestroyed) showToast('Không thể thay đổi lớp bản đồ này.');
+              })
+              .catch(() => {
+                if (!this.state.isDestroyed) showToast('Chưa thể thay đổi lớp bản đồ. Hãy thử lại.');
+              });
             break;
         }
       };
@@ -3422,12 +3423,16 @@ export class App {
           return `Khung thời gian: ${this.state.currentTimeRange} | Số tin đã nạp: ${this.state.allNews.length} | Cụm tin AI: ${this.state.latestClusters.length} | Chế độ bản đồ: ${this.zupirusAiChat?.isMapOnlyMode() ? 'Map-First' : 'Grid'} | Bảng khả dụng: ${activePanels.length}`;
         },
         onExecuteAction: executeAiAction,
-        onOpenToolsMenu: (anchorEl) => {
+        onOpen: () => {
+          this.quickPanelDrawer?.closeMenu();
+          if (isCompactViewport()) this.quickPanelDrawer?.closeDrawer(false);
+        },
+        onOpenToolsMenu: headerEl ? undefined : (anchorEl) => {
           this.quickPanelDrawer?.toggleMenu(anchorEl);
         },
         onMapModeChanged: (mapOnly) => {
           if (!mapOnly) {
-            this.quickPanelDrawer?.closeDrawer();
+            this.quickPanelDrawer?.closeDrawer(false);
             this.panelLayout.mountEnabledDeferredPanels(8);
             void this.primeVisiblePanelData(true);
           }

@@ -8,6 +8,7 @@ import { mkdir, readFile, writeFile } from 'fs/promises';
 import { statSync } from 'fs';
 import { brotliCompress } from 'zlib';
 import { promisify } from 'util';
+import { Readable } from 'node:stream';
 import pkg from './package.json';
 import { getSentryBuildMetadata } from './shared/sentry-build-metadata';
 import { closeExternalProxyRules, installE2eOutboundFetchGuard } from './shared/e2e-dev-network-guard';
@@ -545,6 +546,60 @@ function polymarketPlugin(): Plugin {
           // Expected: Cloudflare JA3 blocks server-side TLS — return empty array
           res.setHeader('Cache-Control', 'public, max-age=300');
           res.end('[]');
+        }
+      });
+    },
+  };
+}
+
+function zupirusDevApiPlugin(): Plugin {
+  return {
+    name: 'zupirus-dev-api',
+    apply: 'serve',
+    configureServer(server) {
+      server.middlewares.use(async (req, res, next) => {
+        const path = req.url?.split('?')[0];
+        if (path !== '/api/market-pulse' && path !== '/api/zupirus-ai-chat') return next();
+
+        const controller = new AbortController();
+        const abortOnDisconnect = () => {
+          if (!res.writableEnded) controller.abort();
+        };
+        res.once('close', abortOnDisconnect);
+        try {
+          const origin = new URL(`http://${req.headers.host ?? 'localhost'}`);
+          if (!['localhost', '127.0.0.1', '[::1]'].includes(origin.hostname)) {
+            res.writeHead(403, { 'Content-Type': 'application/json' });
+            res.end(JSON.stringify({ error: 'local_dev_only' }));
+            return;
+          }
+          const headers = new Headers();
+          for (const [name, value] of Object.entries(req.headers)) {
+            if (value !== undefined) headers.set(name, Array.isArray(value) ? value.join(', ') : value);
+          }
+          headers.delete('cf-connecting-ip');
+          headers.delete('x-wm-edge-proof');
+          headers.set('x-real-ip', req.socket.remoteAddress ?? '127.0.0.1');
+          const method = req.method ?? 'GET';
+          const init: RequestInit & { duplex?: 'half' } = { method, headers, signal: controller.signal };
+          if (method === 'POST') {
+            init.body = Readable.toWeb(req) as ReadableStream<Uint8Array>;
+            init.duplex = 'half';
+          }
+          const { default: handler } = path === '/api/market-pulse'
+            ? await import('./api/market-pulse.js')
+            : await import('./api/zupirus-ai-chat.js');
+          const response = await handler(new Request(new URL(path, origin), init));
+          if (res.destroyed) return;
+          res.statusCode = response.status;
+          response.headers.forEach((value, name) => res.setHeader(name, value));
+          res.end(Buffer.from(await response.arrayBuffer()));
+        } catch {
+          if (res.destroyed) return;
+          res.writeHead(500, { 'Content-Type': 'application/json' });
+          res.end(JSON.stringify({ error: 'internal_server_error' }));
+        } finally {
+          res.off('close', abortOnDisconnect);
         }
       });
     },
@@ -1142,6 +1197,7 @@ export default defineConfig(({ mode, command }) => {
       miitNewsPlugin(),
       gpsjamDevPlugin(),
       sebufApiPlugin(),
+      zupirusDevApiPlugin(),
       // Must stay after every plugin that serves /api/* in dev.
       devApiSourceGuardPlugin(),
       brotliPrecompressPlugin(),

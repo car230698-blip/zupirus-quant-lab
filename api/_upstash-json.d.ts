@@ -31,6 +31,7 @@ export declare function readJsonBatchFromUpstashWithStatus(
   keys: readonly string[],
   timeoutMs?: number,
   raw?: boolean,
+  signal?: AbortSignal,
 ): Promise<UpstashJsonReadResult[]>;
 
 // Legacy readers predate TypeScript callers and return multiple cache-specific

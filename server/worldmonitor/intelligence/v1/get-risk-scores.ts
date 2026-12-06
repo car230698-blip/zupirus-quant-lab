@@ -9,7 +9,9 @@ import type {
 } from '../../../../src/generated/server/worldmonitor/intelligence/v1/service_server';
 
 const CROSS_BORDER_SOURCES: readonly { id: string; key: string; label: string; kind: string }[] = [];
-const projectCrossBorderSnapshots = (..._args: unknown[]): { movements: Array<{ destinationIso2?: string; originIso2?: string; count?: number }> } => ({ movements: [] });
+const projectCrossBorderSnapshots = (..._args: unknown[]): {
+  movements: Array<{ kind: string; surge: boolean; stale: boolean; countryCode: string; originCode: string }>;
+} => ({ movements: [] });
 import iso3ToIso2Json from '../../../../shared/iso3-to-iso2.json';
 import { getCachedJson, readCachedJson, readCachedEnvelopeJson, setCachedJson, cachedFetchJsonWithMeta, runRedisPipeline } from '../../../_shared/redis';
 import { CLIMATE_ANOMALIES_KEY, CII_RISK_SCORE_CACHE_KEYS } from '../../../_shared/cache-keys';

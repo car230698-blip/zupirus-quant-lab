@@ -10,6 +10,12 @@ function makeRequest(origin) {
   return new Request('https://worldmonitor.app/api/test', { headers });
 }
 
+test('allows the Zupirus Finance dashboard origin', () => {
+  const origin = 'https://app.zupirus.com';
+  assert.equal(isDisallowedOrigin(makeRequest(origin)), false);
+  assert.equal(getCorsHeaders(makeRequest(origin))['Access-Control-Allow-Origin'], origin);
+});
+
 test('allows desktop Tauri origins', () => {
   const origins = [
     'https://tauri.localhost',

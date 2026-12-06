@@ -77,15 +77,17 @@ export async function readJsonFromUpstashWithStatus(key, timeoutMs = 3_000, raw 
  * @param {number} [timeoutMs=3000]
  * @param {boolean} [raw=false] - true reads the keys verbatim; default
  *   applies the deployment key prefix to every key.
+ * @param {AbortSignal} [signal] - cancels the read when its parent request ends.
  * @returns {Promise<Array<{ status: 'hit' | 'miss' | 'error'; value: unknown | null }>>}
  */
-export async function readJsonBatchFromUpstashWithStatus(keys, timeoutMs = 3_000, raw = false) {
+export async function readJsonBatchFromUpstashWithStatus(keys, timeoutMs = 3_000, raw = false, signal) {
   if (keys.length === 0) return [];
 
   const creds = getRedisCredentials();
   if (!creds) return keys.map(() => ({ status: 'error', value: null }));
 
   try {
+    const timeout = AbortSignal.timeout(timeoutMs);
     const resp = await fetch(`${creds.url}/pipeline`, {
       method: 'POST',
       headers: {
@@ -94,7 +96,7 @@ export async function readJsonBatchFromUpstashWithStatus(keys, timeoutMs = 3_000
         'User-Agent': 'worldmonitor-edge/1.0',
       },
       body: JSON.stringify(keys.map((key) => ['GET', raw ? key : applyRedisKeyPrefix(key)])),
-      signal: AbortSignal.timeout(timeoutMs),
+      signal: signal ? AbortSignal.any([timeout, signal]) : timeout,
     });
     if (!resp.ok) return keys.map(() => ({ status: 'error', value: null }));
 

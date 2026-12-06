@@ -1,7 +1,7 @@
 import { escapeHtml } from '@/utils/sanitize';
 import { setTrustedHtml, trustedHtml } from '@/utils/dom-utils';
 import { toApiUrl } from '@/services/runtime';
-import { createTimeoutSignal } from '@/services/timeout-signal';
+import { combineAbortSignals, createTimeoutSignal } from '@/services/timeout-signal';
 import type { NewsItem } from '@/types';
 import { QUICK_TOOLS } from './QuickPanelDrawer';
 
@@ -23,6 +23,7 @@ export interface ZupirusAiChatOptions {
   getNews: () => NewsItem[];
   getDashboardSummary: () => string;
   onExecuteAction?: (action: ZupirusAiAction) => void;
+  onOpen?: () => void;
   onOpenToolsMenu?: (anchorEl: HTMLElement) => void;
   onMapModeChanged?: (mapOnly: boolean) => void;
 }
@@ -149,18 +150,21 @@ function describeActionVi(act: ZupirusAiAction): string {
 export class ZupirusAiChatWidget {
   private readonly opts: ZupirusAiChatOptions;
   private readonly root: HTMLDivElement;
+  private readonly liveStatus = document.createElement('div');
   private isOpen = false;
   private isDocked = false;
   private loading = false;
   private mapOnly = true;
   private messages: ChatMessage[] = [];
   private draft = '';
-  private readonly onWindowResize: () => void;
+  private request: AbortController | null = null;
 
   constructor(opts: ZupirusAiChatOptions) {
     this.opts = opts;
     this.root = document.createElement('div');
     this.root.id = 'zupirusAiChatRoot';
+    this.liveStatus.className = 'wm-visually-hidden';
+    this.liveStatus.setAttribute('role', 'status');
 
     try {
       this.mapOnly = localStorage.getItem('wm_show_panels') !== '1';
@@ -170,27 +174,13 @@ export class ZupirusAiChatWidget {
       this.isDocked = false;
     }
 
-    this.onWindowResize = () => {
-      if (this.isOpen && this.isDocked) {
-        this.syncLayoutClasses(false);
-        this.applyRootPosition();
-      }
-    };
-    window.addEventListener('resize', this.onWindowResize);
-
     this.syncLayoutClasses(true);
 
     this.root.addEventListener('click', (e) => {
       const target = e.target as HTMLElement | null;
       const toolsBtn = target?.closest<HTMLElement>('[data-zchat-tools]');
       if (toolsBtn) {
-        if (!this.mapOnly) {
-          this.toggleMapOnlyMode();
-        } else if (this.opts.onOpenToolsMenu) {
-          this.opts.onOpenToolsMenu(toolsBtn);
-        } else {
-          this.toggleMapOnlyMode();
-        }
+        this.opts.onOpenToolsMenu?.(toolsBtn);
         return;
       }
       if (target?.closest('[data-zchat-dock]')) {
@@ -202,27 +192,24 @@ export class ZupirusAiChatWidget {
         }
         this.syncLayoutClasses(true);
         this.render();
+        this.root.querySelector<HTMLButtonElement>('[data-zchat-dock]')?.focus();
         this.scrollToBottom();
         return;
       }
       if (target?.closest('[data-zchat-toggle]')) {
-        this.isOpen = !this.isOpen;
-        this.syncLayoutClasses(true);
-        this.render();
-        if (this.isOpen) {
-          this.focusInput();
-        }
+        this.open();
         return;
       }
       if (target?.closest('[data-zchat-close]')) {
-        this.isOpen = false;
-        this.syncLayoutClasses(true);
-        this.render();
+        this.close();
         return;
       }
       if (target?.closest('[data-zchat-clear]')) {
+        this.cancelPendingRequest();
         this.messages = [];
+        this.liveStatus.textContent = 'Đã xóa hội thoại.';
         this.render();
+        this.focusInput();
         return;
       }
       const actBtn = target?.closest<HTMLButtonElement>('[data-zchat-act-msg]');
@@ -257,13 +244,16 @@ export class ZupirusAiChatWidget {
 
     this.root.addEventListener('keydown', (e) => {
       const el = e.target as HTMLTextAreaElement | null;
-      if (el?.matches('[data-zchat-input]') && e.key === 'Enter' && !e.shiftKey) {
+      if (e.key === 'Escape' && this.isOpen) {
+        e.preventDefault();
+        this.close();
+      } else if (el?.matches('[data-zchat-input]') && e.key === 'Enter' && !e.shiftKey && !e.isComposing) {
         e.preventDefault();
         this.submitCurrentInput();
       }
     });
 
-    document.body.appendChild(this.root);
+    document.body.append(this.root, this.liveStatus);
     this.render();
   }
 
@@ -280,36 +270,46 @@ export class ZupirusAiChatWidget {
     }
     this.syncLayoutClasses(true);
     this.opts.onMapModeChanged?.(this.mapOnly);
-    this.render();
   }
 
   public openAndAsk(prompt: string): void {
-    if (!this.isOpen) {
-      this.isOpen = true;
-      this.syncLayoutClasses(true);
-      this.render();
-    }
+    this.open();
     if (!this.loading && prompt.trim()) {
       void this.sendMessage(prompt.trim());
     }
   }
 
-  private applyRootPosition(): void {
-    const dockedDesktop = this.isOpen && this.isDocked && typeof window !== 'undefined' && window.innerWidth >= 960;
-    if (dockedDesktop) {
-      this.root.style.cssText = 'position:fixed;top:40px;right:0;bottom:0;width:420px;z-index:9990;font-family:inherit;';
-    } else {
-      this.root.style.cssText = 'position:fixed;right:18px;bottom:18px;z-index:9990;font-family:inherit;';
-    }
+  private open(): void {
+    if (this.isOpen) return;
+    this.opts.onOpen?.();
+    this.isOpen = true;
+    this.syncLayoutClasses(true);
+    this.render();
+    this.focusInput();
+  }
+
+  public close(): void {
+    if (!this.isOpen) return;
+    this.isOpen = false;
+    this.syncLayoutClasses(true);
+    this.render();
+    this.root.querySelector<HTMLButtonElement>('[data-zchat-toggle]')?.focus();
+  }
+
+  private cancelPendingRequest(): void {
+    const request = this.request;
+    this.request = null;
+    this.loading = false;
+    request?.abort();
   }
 
   private syncLayoutClasses(emitResize: boolean): void {
     if (typeof document === 'undefined') return;
     document.documentElement.classList.toggle('wm-map-only', this.mapOnly);
     document.body.classList.toggle('wm-map-only', this.mapOnly);
-    const dockedDesktop = this.isOpen && this.isDocked && typeof window !== 'undefined' && window.innerWidth >= 960;
-    document.body.classList.toggle('wm-ai-docked', dockedDesktop);
-    this.applyRootPosition();
+    const docked = this.isOpen && this.isDocked;
+    document.body.classList.toggle('wm-ai-docked', docked);
+    this.root.classList.toggle('zupirus-chat-docked', docked);
 
     if (emitResize && typeof window !== 'undefined') {
       const triggerResize = () => window.dispatchEvent(new Event('resize'));
@@ -383,33 +383,42 @@ export class ZupirusAiChatWidget {
   }
 
   private async sendMessage(userText: string): Promise<void> {
+    const request = new AbortController();
+    this.request = request;
     this.messages.push({ role: 'user', content: userText });
     this.loading = true;
+    this.liveStatus.textContent = 'Đang phân tích…';
     this.render();
     this.scrollToBottom();
-
-    const headlines = this.selectRelevantHeadlines(userText);
-    const dashboardContext = this.opts.getDashboardSummary();
 
     try {
       const res = await fetch(toApiUrl('/api/zupirus-ai-chat'), {
         method: 'POST',
-        signal: createTimeoutSignal(32_000),
+        signal: combineAbortSignals([request.signal, createTimeoutSignal(32_000)]),
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           messages: this.messages.slice(-10).map((m) => ({ role: m.role, content: m.content })),
-          headlines,
-          dashboardContext,
+          headlines: this.selectRelevantHeadlines(userText),
+          dashboardContext: this.opts.getDashboardSummary(),
         }),
       });
+      if (this.request !== request) return;
       if (!res.ok) {
-        const errData = await res.json().catch(() => ({}));
-        throw new Error(errData?.error || `HTTP ${res.status}`);
+        this.addError(res.status === 429
+          ? 'Đã đạt giới hạn yêu cầu. Hãy thử lại sau.'
+          : 'Trợ lý AI đang gián đoạn. Hãy thử lại sau.');
+        return;
       }
       const data = await res.json();
+      if (this.request !== request) return;
       const metaParts = [];
-      if (data.contextHeadlines) metaParts.push(`${data.contextHeadlines} tin live`);
-      if (data.hasLiveSnapshot) metaParts.push('24 nguồn Redis live');
+      if (data.contextHeadlines) metaParts.push(`${data.contextHeadlines} tin tham chiếu`);
+      if (data.snapshotSources > 0) {
+        metaParts.push(`${data.snapshotSources} nguồn dữ liệu`);
+        if (data.snapshotStatus === 'partial') metaParts.push('Thiếu một phần dữ liệu');
+      } else if (data.snapshotStatus === 'unavailable') {
+        metaParts.push('Chưa có dữ liệu thị trường từ máy chủ');
+      }
       const actions: ZupirusAiAction[] = Array.isArray(data.actions) ? data.actions : [];
 
       this.messages.push({
@@ -418,38 +427,34 @@ export class ZupirusAiChatWidget {
         meta: metaParts.join(' · '),
         actions,
       });
-
-      // Automatically execute non-disruptive map/drawer actions returned by the AI
-      for (const act of actions.slice(0, 2)) {
-        this.opts.onExecuteAction?.(act);
-      }
-    } catch (err) {
-      this.messages.push({
-        role: 'assistant',
-        content: `Không thể kết nối AI lúc này (${err instanceof Error ? err.message : 'Lỗi mạng'}). Vui lòng thử gửi lại.`,
-      });
+      this.liveStatus.textContent = 'Trợ lý AI đã trả lời.';
+    } catch {
+      if (this.request === request) this.addError('Chưa thể kết nối Trợ lý AI. Hãy thử lại.');
     } finally {
-      this.loading = false;
-      this.render();
-      this.scrollToBottom();
-      this.focusInput();
+      if (this.request === request) {
+        this.request = null;
+        this.loading = false;
+        if (this.isOpen) {
+          this.render();
+          this.scrollToBottom();
+        }
+      }
     }
   }
 
-  private render(): void {
-    this.applyRootPosition();
-    const newsCount = this.opts.getNews().length;
-    const dockedDesktop = this.isOpen && this.isDocked && typeof window !== 'undefined' && window.innerWidth >= 960;
+  private addError(content: string): void {
+    this.messages.push({ role: 'assistant', content });
+    this.liveStatus.textContent = content;
+  }
 
+  private render(): void {
     if (!this.isOpen) {
       setTrustedHtml(
         this.root,
         trustedHtml(
           `<div style="display:inline-flex;align-items:center;gap:8px;">
-            <button type="button" data-zchat-tools="1" title="${this.mapOnly ? 'Mở bảng dữ liệu chuyên sâu' : 'Thu gọn về Bản đồ toàn màn hình'}" style="display:inline-flex;align-items:center;gap:6px;padding:9px 13px;border-radius:999px;border:1px solid var(--border);background:var(--bg, #11161f);color:var(--text);font-size:12px;font-weight:600;box-shadow:0 6px 18px rgba(0,0,0,0.25);cursor:pointer;">
-              <span>${this.mapOnly ? '📊 Công cụ' : '🗺 Bản đồ full'}</span>
-            </button>
-            <button type="button" data-zchat-toggle="1" style="display:inline-flex;align-items:center;gap:8px;padding:10px 16px;border-radius:999px;border:1px solid rgba(16,185,129,0.55);background:linear-gradient(135deg,#065f46,#047857);color:#ffffff;font-size:13px;font-weight:700;box-shadow:0 8px 24px rgba(0,0,0,0.34);cursor:pointer;">
+            ${this.opts.onOpenToolsMenu ? `<button type="button" data-zchat-tools="1" aria-expanded="false" aria-controls="zupirus-quick-tools" class="zupirus-chat-tools">Công cụ</button>` : ''}
+            <button type="button" data-zchat-toggle="1" aria-haspopup="dialog" style="display:inline-flex;align-items:center;gap:8px;padding:10px 16px;border-radius:999px;border:1px solid rgba(16,185,129,0.55);background:linear-gradient(135deg,#065f46,#047857);color:#ffffff;font-size:13px;font-weight:700;box-shadow:0 8px 24px rgba(0,0,0,0.34);cursor:pointer;">
               <span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:#34d399;"></span>
               <span>✦ Trợ lý AI</span>
             </button>
@@ -460,6 +465,8 @@ export class ZupirusAiChatWidget {
       return;
     }
 
+    const input = this.root.querySelector<HTMLTextAreaElement>('[data-zchat-input]');
+    const caret = input && document.activeElement === input ? [input.selectionStart, input.selectionEnd] as const : null;
     const msgHtml = this.messages.length === 0
       ? `
         <div style="padding:10px 2px;">
@@ -467,7 +474,7 @@ export class ZupirusAiChatWidget {
             Trợ lý AI Định lượng &amp; Địa chính trị
           </div>
           <div style="font-size:11.5px;color:var(--text-dim);line-height:1.45;margin-bottom:12px;">
-            Đồng bộ trực tiếp với <strong>24 luồng dữ liệu live</strong> (XAU/USD, DXY, US10Y, COT, Lịch kinh tế, FX, WTI, Hormuz, BTC, CII${newsCount > 0 ? ` &amp; ${newsCount} tin tức` : ''}) và có thể tự động mở bảng hoặc điều khiển bản đồ cho bạn:
+            Hỏi về thị trường, lịch kinh tế hoặc địa chính trị. Dùng các nút trong câu trả lời để mở bảng hoặc xem bản đồ.
           </div>
           <div style="display:flex;flex-direction:column;gap:6px;">
             ${STARTER_PROMPTS.map((q) => `
@@ -500,10 +507,6 @@ export class ZupirusAiChatWidget {
           `;
         }).join('');
 
-    const loadingHtml = this.loading
-      ? `<div style="font-size:11.5px;color:#10b981;padding:6px 4px;font-weight:600;">✦ Đang tổng hợp dữ liệu live &amp; phân tích định lượng...</div>`
-      : '';
-
     const quickChipsHtml = `
       <div style="display:flex;gap:5px;overflow-x:auto;scrollbar-width:none;padding:6px 12px 0;background:var(--surface, rgba(128,128,128,0.04));border-top:1px solid var(--border);">
         ${QUICK_CHIPS.map((c) => `
@@ -514,25 +517,20 @@ export class ZupirusAiChatWidget {
       </div>
     `;
 
-    const containerStyle = dockedDesktop
-      ? 'width:100%;height:100%;display:flex;flex-direction:column;border-left:1px solid var(--border);background:var(--bg, #10141c);color:var(--text);box-shadow:-12px 0 36px rgba(0,0,0,0.35);overflow:hidden;'
-      : 'width:min(440px, calc(100vw - 24px));height:min(610px, calc(100vh - 76px));display:flex;flex-direction:column;border-radius:12px;border:1px solid var(--border);background:var(--bg, #10141c);color:var(--text);box-shadow:0 16px 48px rgba(0,0,0,0.45);overflow:hidden;';
-
     setTrustedHtml(
       this.root,
       trustedHtml(
         `
-        <div style="${containerStyle}">
+        <div class="zupirus-chat-card" role="dialog" aria-labelledby="zupirus-chat-title">
           <div style="display:flex;align-items:center;justify-content:space-between;padding:10px 13px;border-bottom:1px solid var(--border);background:var(--surface, rgba(128,128,128,0.06));flex-shrink:0;">
             <div>
-              <div style="font-size:13px;font-weight:700;color:var(--text);display:flex;align-items:center;gap:6px;">
+              <div id="zupirus-chat-title" style="font-size:13px;font-weight:700;color:var(--text);display:flex;align-items:center;gap:6px;">
                 <span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:#10b981;"></span>
                 Trợ lý AI
               </div>
-              <div style="font-size:10px;color:var(--text-dim);">Live 24 nguồn dữ liệu · Bảng định lượng · Điều khiển bản đồ</div>
             </div>
             <div style="display:flex;align-items:center;gap:5px;">
-              <button type="button" data-zchat-dock="1" title="${this.isDocked ? 'Chuyển sang cửa sổ nổi' : 'Ghim cố định bên phải màn hình'}" style="padding:3px 7px;border-radius:4px;border:1px solid var(--border);background:${this.isDocked ? 'rgba(16,185,129,0.14)' : 'transparent'};color:${this.isDocked ? '#10b981' : 'var(--text-dim)'};font-size:11px;font-weight:600;cursor:pointer;">
+              <button type="button" class="zupirus-chat-dock-button" data-zchat-dock="1" title="${this.isDocked ? 'Chuyển sang cửa sổ nổi' : 'Ghim cố định bên phải màn hình'}" style="padding:3px 7px;border-radius:4px;border:1px solid var(--border);background:${this.isDocked ? 'rgba(16,185,129,0.14)' : 'transparent'};color:${this.isDocked ? '#10b981' : 'var(--text-dim)'};font-size:11px;font-weight:600;cursor:pointer;">
                 ${this.isDocked ? '❐ Nổi' : '◧ Ghim phải'}
               </button>
               ${this.messages.length > 0 ? `<button type="button" data-zchat-clear="1" title="Xóa hội thoại" style="padding:3px 7px;border-radius:4px;border:1px solid var(--border);background:transparent;color:var(--text-dim);font-size:11px;cursor:pointer;">Xóa</button>` : ''}
@@ -542,13 +540,13 @@ export class ZupirusAiChatWidget {
 
           <div data-zchat-messages="1" style="flex:1;overflow-y:auto;padding:12px 13px;">
             ${msgHtml}
-            ${loadingHtml}
           </div>
+          <div class="zupirus-chat-status" aria-hidden="true">${this.loading ? 'Đang phân tích…' : ''}</div>
 
           ${quickChipsHtml}
 
           <div style="padding:8px 12px 10px;background:var(--surface, rgba(128,128,128,0.04));display:flex;gap:8px;align-items:flex-end;">
-            <textarea data-zchat-input="1" rows="2" placeholder="Hỏi AI về XAUUSD, EURUSD, Fed, Dầu, Hormuz..." style="flex:1;resize:none;padding:8px 10px;border-radius:8px;border:1px solid var(--border);background:var(--bg);color:var(--text);font-size:12px;font-family:inherit;outline:none;">${escapeHtml(this.draft)}</textarea>
+            <textarea data-zchat-input="1" aria-label="Câu hỏi cho Trợ lý AI" rows="2" placeholder="Hỏi về XAUUSD, EURUSD, Fed…" style="flex:1;min-width:0;resize:none;padding:8px 10px;border-radius:8px;border:1px solid var(--border);background:var(--bg);color:var(--text);font-size:12px;font-family:inherit;">${escapeHtml(this.draft)}</textarea>
             <button type="button" data-zchat-send="1" ${this.loading ? 'disabled' : ''} style="padding:9px 14px;border-radius:8px;border:none;background:#059669;color:#ffffff;font-size:12px;font-weight:700;cursor:pointer;opacity:${this.loading ? '0.5' : '1'};">Gửi</button>
           </div>
         </div>
@@ -556,11 +554,17 @@ export class ZupirusAiChatWidget {
         'ZupirusAiChatWidget drawer',
       ),
     );
+    if (caret) {
+      const nextInput = this.root.querySelector<HTMLTextAreaElement>('[data-zchat-input]');
+      nextInput?.focus();
+      nextInput?.setSelectionRange(...caret);
+    }
   }
 
   public destroy(): void {
-    window.removeEventListener('resize', this.onWindowResize);
+    this.cancelPendingRequest();
     document.body.classList.remove('wm-ai-docked');
     this.root.remove();
+    this.liveStatus.remove();
   }
 }
