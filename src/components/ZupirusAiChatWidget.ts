@@ -1,5 +1,6 @@
 import { escapeHtml } from '@/utils/sanitize';
 import { setTrustedHtml, trustedHtml } from '@/utils/dom-utils';
+import { safeStorageGet, safeStorageSet } from '@/utils/safe-storage';
 import { toApiUrl } from '@/services/runtime';
 import { combineAbortSignals, createTimeoutSignal } from '@/services/timeout-signal';
 import type { NewsItem } from '@/types';
@@ -159,13 +160,8 @@ export class ZupirusAiChatWidget {
     this.liveStatus.className = 'wm-visually-hidden';
     this.liveStatus.setAttribute('role', 'status');
 
-    try {
-      this.mapOnly = localStorage.getItem('wm_show_panels') !== '1';
-      this.isDocked = localStorage.getItem('zchat_docked') === '1';
-    } catch {
-      this.mapOnly = true;
-      this.isDocked = false;
-    }
+    this.mapOnly = safeStorageGet('wm_show_panels') !== '1';
+    this.isDocked = safeStorageGet('zchat_docked') === '1';
 
     this.syncLayoutClasses(true);
 
@@ -178,11 +174,7 @@ export class ZupirusAiChatWidget {
       }
       if (target?.closest('[data-zchat-dock]')) {
         this.isDocked = !this.isDocked;
-        try {
-          localStorage.setItem('zchat_docked', this.isDocked ? '1' : '0');
-        } catch {
-          // ignore storage errors
-        }
+        safeStorageSet('zchat_docked', this.isDocked ? '1' : '0');
         this.syncLayoutClasses(true);
         this.render();
         this.root.querySelector<HTMLButtonElement>('[data-zchat-dock]')?.focus();
@@ -256,11 +248,7 @@ export class ZupirusAiChatWidget {
 
   public toggleMapOnlyMode(): void {
     this.mapOnly = !this.mapOnly;
-    try {
-      localStorage.setItem('wm_show_panels', this.mapOnly ? '0' : '1');
-    } catch {
-      // ignore storage errors
-    }
+    safeStorageSet('wm_show_panels', this.mapOnly ? '0' : '1');
     this.syncLayoutClasses(true);
     this.opts.onMapModeChanged?.(this.mapOnly);
   }

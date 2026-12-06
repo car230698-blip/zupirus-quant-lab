@@ -1331,12 +1331,12 @@ export class App {
         saveToStorage(STORAGE_KEYS.panels, panelSettings);
         for (const orderKey of [PANEL_ORDER_KEY, PANEL_ORDER_KEY + '-bottom-set', PANEL_ORDER_KEY + '-bottom']) {
           try {
-            const raw = localStorage.getItem(orderKey);
+            const raw = safeStorageGet(orderKey);
             if (!raw) continue;
             const arr = JSON.parse(raw);
             if (!Array.isArray(arr)) continue;
             const filtered = arr.filter((k) => typeof k === 'string' && Object.prototype.hasOwnProperty.call(ALL_PANELS, k));
-            if (filtered.length !== arr.length) localStorage.setItem(orderKey, JSON.stringify(filtered));
+            if (filtered.length !== arr.length) safeStorageSet(orderKey, JSON.stringify(filtered));
           } catch { /* ignore corrupt order storage */ }
         }
       }
