@@ -1,6 +1,7 @@
 {
   "commodities": [
     { "symbol": "^VIX", "name": "VIX", "display": "VIX" },
+    { "symbol": "DX-Y.NYB", "name": "US Dollar Index", "display": "DXY" },
     { "symbol": "GC=F", "name": "Gold", "display": "GOLD" },
     { "symbol": "SI=F", "name": "Silver", "display": "SILVER" },
     { "symbol": "HG=F", "name": "Copper", "display": "COPPER" },

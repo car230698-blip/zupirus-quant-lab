@@ -3737,7 +3737,7 @@ const SECTOR_SYMBOLS = ['XLK', 'XLF', 'XLE', 'XLV', 'XLY', 'XLI', 'XLP', 'XLU', 
 const YAHOO_ONLY = new Set([
   ..._stockCfg.yahooOnly,
   ...COMMODITY_SYMBOLS.filter(s => s.endsWith('=F') || s.startsWith('^')),
-  'URA', 'LIT',
+  'URA', 'LIT', 'DX-Y.NYB',
   // Spot gold and forex pairs (=X suffix) — not on Finnhub
   ...COMMODITY_SYMBOLS.filter(s => s.endsWith('=X')),
 ]);

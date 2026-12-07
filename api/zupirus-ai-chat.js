@@ -27,7 +27,7 @@ const MAX_HEADLINES = 8;
 const MIN_RELEVANT_HEADLINES = 3;
 const RECENT_HEADLINE_AGE_MS = 48 * 60 * 60_000;
 const GEMINI_URL = 'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions';
-const GEMINI_FALLBACK_MODELS = ['gemini-2.5-flash', 'gemini-2.5-flash-lite', 'gemini-3.1-flash-lite'];
+const GEMINI_FALLBACK_MODELS = ['gemini-3.5-flash-lite', 'gemini-3-flash-preview', 'gemini-2.5-flash'];
 const RETRYABLE_MODEL_STATUS = new Set([404, 429, 500, 502, 503, 504]);
 const APP_ORIGIN = 'https://app.zupirus.com';
 
@@ -809,7 +809,7 @@ export default async function handler(req, ctx) {
 
     const llmUrl = process.env.LLM_API_URL || GEMINI_URL;
     const llmKey = process.env.LLM_API_KEY || process.env.GEMINI_API_KEY;
-    const llmModel = process.env.LLM_MODEL || 'gemini-3-flash-preview';
+    const llmModel = process.env.LLM_MODEL || 'gemini-3.5-flash-lite';
     if (!llmKey) return jsonResponse({ error: 'llm_not_configured' }, 503, headers);
 
     const limit = await enforceChatQuota(req, headers, ctx, signal);
