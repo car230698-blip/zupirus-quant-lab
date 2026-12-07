@@ -184,3 +184,26 @@ test('Market Pulse excludes future observations from freshness and updatedAt', a
   assert.equal(payload.tickers[0].stale, null);
   assert.equal(payload.updatedAt, null);
 });
+
+test('Market Pulse selects the newest known observation across quote feeds', async (t) => {
+  const now = Date.parse('2026-12-07T12:00:00Z');
+  t.mock.method(Date, 'now', () => now);
+  const rows = {
+    'market:stocks-bootstrap:v1': {
+      quotes: [{ symbol: '^TNX', price: 3.45, priceAt: '2026-12-01' }],
+    },
+    'market:gold-extended:v1': {
+      drivers: [{ symbol: '^TNX', value: 4.26, priceAt: '2026-12-07T11:55:00Z' }],
+    },
+    'economic:fred:v1:DGS10:0': {
+      observations: [{ value: 4.20, date: '2026-12-04' }, { value: 8.88, date: '2026-12-08' }],
+    },
+  };
+  mockRedis(t, (commands) => Response.json(commands.map(([, key]) => ({
+    result: key in rows ? JSON.stringify(rows[key]) : null,
+  }))));
+  const pulse = await (await marketPulse(request())).json();
+  const yieldTicker = pulse.tickers.find(({ id }) => id === 'US10Y');
+  assert.equal(yieldTicker.price, 4.26);
+  assert.equal(yieldTicker.stale, false);
+});

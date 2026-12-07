@@ -115,11 +115,13 @@ services:
       - -c
       - |
         while :; do
-          if node scripts/seed-economic-calendar.mjs; then
-            sleep 43200
-          else
-            sleep 900
+          retry=43200
+          node scripts/seed-economic-calendar.mjs || retry=900
+          node scripts/seed-ecb-fx-rates.mjs || retry=900
+          if [ -n "$$FRED_API_KEY" ]; then
+            node scripts/seed-fred-rates.mjs || retry=900
           fi
+          sleep "$$retry"
         done
     healthcheck:
       disable: true

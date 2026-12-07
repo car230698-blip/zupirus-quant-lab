@@ -60,10 +60,10 @@ export function initSettingsWindow(): void {
           // not collapse to getEffectivePanelConfig's disabled synthetic fallback.
           const resolvedPanel = ALL_PANELS[key] ? getEffectivePanelConfig(key, SITE_VARIANT) : panel;
           return `
-        <div class="panel-toggle-item ${panel.enabled ? 'active' : ''}" data-panel="${escapeHtml(key)}">
-          <div class="panel-toggle-checkbox">${panel.enabled ? '✓' : ''}</div>
+        <button type="button" class="panel-toggle-item ${panel.enabled ? 'active' : ''}" data-panel="${escapeHtml(key)}" aria-pressed="${panel.enabled}">
+          <span class="panel-toggle-checkbox" aria-hidden="true">${panel.enabled ? '✓' : ''}</span>
           <span class="panel-toggle-label">${escapeHtml(getPanelDisplayName(key, resolvedPanel.name ?? panel.name))}</span>
-        </div>
+        </button>
       `;
         }
       )
@@ -88,6 +88,7 @@ export function initSettingsWindow(): void {
             userSetPanelEnabled(config, !config.enabled);
             saveToStorage(STORAGE_KEYS.panels, panelSettings);
             render();
+            grid.querySelector<HTMLButtonElement>(`[data-panel="${CSS.escape(panelKey)}"]`)?.focus();
           }
         });
       });
@@ -108,7 +109,8 @@ export function initSettingsWindow(): void {
   `, "legacy direct innerHTML migration"));
 
   document.getElementById('settingsWindowClose')?.addEventListener('click', () => {
-    window.close();
+    if (window.opener) window.close();
+    else window.location.assign('/dashboard');
   });
 
   render();

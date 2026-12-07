@@ -7,6 +7,7 @@ import {
   getUpcomingMarketEvents,
   normalizeMarketNumber,
   quoteObservedAt,
+  recentFredObservations,
 } from './_zupirus-market-data.js';
 
 export const config = { runtime: 'edge' };
@@ -45,38 +46,41 @@ function normalizeQuote(quote, defaultSource) {
   };
 }
 
-function findQuote(list, matchers, source) {
-  for (const matcher of matchers) {
-    const expected = matcher.toLowerCase();
-    for (const quote of list) {
-      const symbol = String(quote?.symbol || quote?.ticker || quote?.id || '').toLowerCase();
-      if (symbol !== expected) continue;
-      const normalized = normalizeQuote(quote, source);
-      if (normalized) return { ...normalized, priceBasis: quote.priceBasis };
+function newestQuote(nowMs, ...quotes) {
+  let best = null;
+  let bestTime = -Infinity;
+  for (const quote of quotes) {
+    if (!quote) continue;
+    const timestamp = Date.parse(quote.asOf);
+    const time = timestamp <= nowMs ? timestamp : -Infinity;
+    if (!best || time > bestTime) {
+      best = quote;
+      bestTime = time;
     }
   }
-  return null;
+  return best;
+}
+
+function findQuote(list, matchers, source, nowMs) {
+  const symbols = new Set(matchers.map((symbol) => symbol.toUpperCase()));
+  return newestQuote(nowMs, ...list.flatMap((quote) => {
+    if (!symbols.has(String(quote?.symbol || quote?.ticker || quote?.id || '').toUpperCase())) return [];
+    const normalized = normalizeQuote(quote, source);
+    return normalized ? [{ ...normalized, priceBasis: quote.priceBasis }] : [];
+  }));
 }
 
 function lastFredQuote(raw, nowMs) {
-  const observations = raw?.series?.observations ?? raw?.observations;
-  if (!Array.isArray(observations)) return null;
-
-  // FRED dates describe the observed close. Read the two latest dated values,
-  // skipping missing observations instead of substituting a zero change.
-  let latest = null;
-  for (let i = observations.length - 1; i >= 0; i--) {
-    const quote = normalizeQuote(observations[i], 'FRED');
-    if (!quote?.asOf || Date.parse(quote.asOf) > nowMs) continue;
-    if (!latest) {
-      latest = quote;
-      continue;
-    }
-    if (quote.asOf >= latest.asOf) continue;
-    const change = latest.price - quote.price;
-    return { ...latest, changePct: change / quote.price * 100, changeBps: change * 100 };
-  }
-  return latest;
+  const [latest, previous] = recentFredObservations(raw, nowMs, 2);
+  if (!latest || latest.value <= 0) return null;
+  const change = previous ? latest.value - previous.value : null;
+  return {
+    price: latest.value,
+    asOf: latest.date,
+    source: 'FRED',
+    changePct: change === null || previous.value <= 0 ? null : change / previous.value * 100,
+    ...(change === null ? {} : { changeBps: change * 100 }),
+  };
 }
 
 function yieldChangeBps({ price, changePct, changeBps }) {
@@ -128,37 +132,39 @@ export default async function handler(req) {
     changePct: getEcbChangePct(ecbEurUsd?.rate, ecbEurUsd?.change1d),
   }, 'ECB (tham chiếu)');
 
-  const goldSpot = findQuote(allQuotes, ['XAUUSD=X', 'XAUUSD', 'XAU/USD'], 'Nguồn báo giá spot');
+  const goldSpot = findQuote(allQuotes, ['XAUUSD=X', 'XAUUSD', 'XAU/USD'], 'Nguồn báo giá spot', nowMs);
   const goldHistory = goldExtended?.gold;
   const goldPrice = normalizeMarketNumber(goldHistory?.price);
   const goldPreviousClose = normalizeMarketNumber(goldHistory?.prevClose);
-  const goldFutures = findQuote(commList, ['GC=F'], 'Yahoo Finance')
-    ?? normalizeQuote({
+  const goldFutures = newestQuote(nowMs, findQuote(commList, ['GC=F'], 'Yahoo Finance', nowMs),
+    normalizeQuote({
       ...goldHistory,
       changePct: goldPrice !== null && goldPreviousClose !== null && goldPreviousClose > 0
         ? (goldPrice - goldPreviousClose) / goldPreviousClose * 100
         : null,
-    }, 'Yahoo Finance');
-  const dxy = findQuote(allQuotes, ['DX-Y.NYB', 'DXY'], 'Nguồn báo giá thị trường')
-    ?? findQuote(drivers, ['DX-Y.NYB'], 'Yahoo Finance');
-  const liveUs10y = findQuote(allQuotes, ['^TNX'], 'Nguồn báo giá thị trường')
-    ?? findQuote(drivers, ['^TNX'], 'Yahoo Finance');
-  const us10y = liveUs10y ?? lastFredQuote(fredDgs10, nowMs);
-  const liveVix = findQuote(allQuotes, ['^VIX', 'VIX'], 'Yahoo Finance');
-  const spotEurUsd = findQuote(commList, ['EURUSD=X', 'EURUSD', 'EUR/USD'], 'Yahoo Finance');
-  const wti = findQuote(commList, ['CL=F', 'WTI'], 'Nguồn báo giá thị trường');
+    }, 'Yahoo Finance'));
+  const dxy = newestQuote(nowMs, findQuote(allQuotes, ['DX-Y.NYB', 'DXY'], 'Nguồn báo giá thị trường', nowMs),
+    findQuote(drivers, ['DX-Y.NYB'], 'Yahoo Finance', nowMs));
+  const liveUs10y = newestQuote(nowMs, findQuote(allQuotes, ['^TNX'], 'Nguồn báo giá thị trường', nowMs),
+    findQuote(drivers, ['^TNX'], 'Yahoo Finance', nowMs));
+  const us10y = newestQuote(nowMs, liveUs10y, lastFredQuote(fredDgs10, nowMs));
+  const liveVix = findQuote(allQuotes, ['^VIX', 'VIX'], 'Yahoo Finance', nowMs);
+  const spotEurUsd = findQuote(commList, ['EURUSD=X', 'EURUSD', 'EUR/USD'], 'Yahoo Finance', nowMs);
+  const eurUsd = newestQuote(nowMs, spotEurUsd, ecbQuote);
+  const vix = newestQuote(nowMs, liveVix, lastFredQuote(fredVix, nowMs));
+  const wti = findQuote(commList, ['CL=F', 'WTI'], 'Nguồn báo giá thị trường', nowMs);
   const wtiFutures = wti?.priceBasis === 'futures';
 
   const rows = [
     [goldSpot ?? goldFutures, { id: goldSpot ? 'XAUUSD' : 'GC', symbol: goldSpot ? 'XAUUSD' : 'GC=F', label: goldSpot ? 'XAU/USD' : 'Vàng futures', decimals: 2, panelId: 'gold-intelligence' }, INTRADAY_MAX_AGE],
     [dxy, { id: 'DXY', symbol: 'DXY', label: 'DXY', decimals: 2, panelId: 'fx' }, INTRADAY_MAX_AGE],
-    [us10y, { id: 'US10Y', symbol: 'US10Y', label: 'US10Y', decimals: 2, suffix: '%', panelId: 'yield-curve', changeBps: us10y ? yieldChangeBps(us10y) : null }, liveUs10y ? INTRADAY_MAX_AGE : DAILY_MAX_AGE],
-    [spotEurUsd ?? ecbQuote, { id: 'EURUSD', symbol: 'EURUSD', label: 'EUR/USD', decimals: 4, panelId: 'fx' }, spotEurUsd ? INTRADAY_MAX_AGE : DAILY_MAX_AGE],
-    [findQuote(commList, ['USDJPY=X', 'USDJPY', 'USD/JPY'], 'Yahoo Finance'), { id: 'USDJPY', symbol: 'USDJPY', label: 'USD/JPY', decimals: 2, panelId: 'fx' }, INTRADAY_MAX_AGE],
-    [findQuote(commList, ['GBPUSD=X', 'GBPUSD', 'GBP/USD'], 'Yahoo Finance'), { id: 'GBPUSD', symbol: 'GBPUSD', label: 'GBP/USD', decimals: 4, panelId: 'fx' }, INTRADAY_MAX_AGE],
+    [us10y, { id: 'US10Y', symbol: 'US10Y', label: 'US10Y', decimals: 2, suffix: '%', panelId: 'yield-curve', changeBps: us10y ? yieldChangeBps(us10y) : null }, us10y === liveUs10y ? INTRADAY_MAX_AGE : DAILY_MAX_AGE],
+    [eurUsd, { id: 'EURUSD', symbol: 'EURUSD', label: 'EUR/USD', decimals: 4, panelId: 'fx' }, eurUsd === spotEurUsd ? INTRADAY_MAX_AGE : DAILY_MAX_AGE],
+    [findQuote(commList, ['USDJPY=X', 'USDJPY', 'USD/JPY'], 'Yahoo Finance', nowMs), { id: 'USDJPY', symbol: 'USDJPY', label: 'USD/JPY', decimals: 2, panelId: 'fx' }, INTRADAY_MAX_AGE],
+    [findQuote(commList, ['GBPUSD=X', 'GBPUSD', 'GBP/USD'], 'Yahoo Finance', nowMs), { id: 'GBPUSD', symbol: 'GBPUSD', label: 'GBP/USD', decimals: 4, panelId: 'fx' }, INTRADAY_MAX_AGE],
     [wti, { id: 'WTI', symbol: wtiFutures ? 'CL=F' : 'WTI', label: wtiFutures ? 'WTI futures' : wti?.priceBasis === 'spot' ? 'WTI spot' : 'WTI', decimals: 2, prefix: '$', panelId: 'energy-complex' }, wti?.priceBasis === 'spot' ? DAILY_MAX_AGE : INTRADAY_MAX_AGE],
-    [findQuote(cryptoList, ['btc', 'bitcoin', 'BTC-USD'], 'Nguồn báo giá crypto'), { id: 'BTC', symbol: 'BTC', label: 'BTC', decimals: 0, prefix: '$', panelId: 'macro-signals' }, INTRADAY_MAX_AGE],
-    [liveVix ?? lastFredQuote(fredVix, nowMs), { id: 'VIX', symbol: 'VIX', label: 'VIX', decimals: 2, panelId: 'fear-greed' }, liveVix ? INTRADAY_MAX_AGE : DAILY_MAX_AGE],
+    [findQuote(cryptoList, ['btc', 'bitcoin', 'BTC-USD'], 'Nguồn báo giá crypto', nowMs), { id: 'BTC', symbol: 'BTC', label: 'BTC', decimals: 0, prefix: '$', panelId: 'macro-signals' }, INTRADAY_MAX_AGE],
+    [vix, { id: 'VIX', symbol: 'VIX', label: 'VIX', decimals: 2, panelId: 'fear-greed' }, vix === liveVix ? INTRADAY_MAX_AGE : DAILY_MAX_AGE],
   ];
   const tickers = rows.flatMap(([quote, ticker, maxAgeMs]) =>
     quote ? [{ ...ticker, ...withFreshness(quote, nowMs, maxAgeMs) }] : []);

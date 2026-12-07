@@ -145,6 +145,8 @@ export class MarketPulseBar {
   private view: FinanceView = 'map';
   private selectedId: string | null = null;
   private unavailable = false;
+  private calendarUnavailable = false;
+  private savedQuoteIds = new Set<string>();
 
   constructor(hostAfterEl: Element, private readonly opts: MarketPulseBarOptions) {
     this.el.setAttribute('role', 'region');
@@ -233,11 +235,22 @@ export class MarketPulseBar {
       const data = await response.json() as PulseData;
       if (signal?.aborted) return;
       if (!Array.isArray(data.tickers)) throw new Error('Invalid market pulse response');
-      this.unavailable = data.status === 'unavailable' && data.calendarStatus !== 'ok';
-      if (!this.unavailable || !this.data) this.data = data;
+      this.unavailable = data.status === 'unavailable';
+      this.calendarUnavailable = data.calendarStatus === 'unavailable'
+        || (data.calendarStatus === undefined && data.status === 'unavailable');
+      const liveIds = new Set(data.tickers.map(({ id }) => id));
+      const savedQuotes = data.status === 'ok' ? [] : (this.data?.tickers ?? []).filter(({ id }) => !liveIds.has(id));
+      this.savedQuoteIds = new Set(savedQuotes.map(({ id }) => id));
+      this.data = {
+        ...data,
+        tickers: [...data.tickers, ...savedQuotes],
+        upcomingEvents: this.calendarUnavailable ? this.data?.upcomingEvents : data.upcomingEvents,
+        nextEvent: this.calendarUnavailable ? this.data?.nextEvent ?? null : data.nextEvent,
+      };
     } catch {
       if (signal?.aborted) return;
       this.unavailable = true;
+      this.calendarUnavailable = true;
     }
     this.renderTickers();
     this.renderView();
@@ -308,9 +321,9 @@ export class MarketPulseBar {
     });
     this.eventList.replaceChildren(...items);
     this.eventList.hidden = items.length === 0;
-    this.noEvents.hidden = items.length > 0;
-    const calendarUnavailable = this.unavailable || this.data?.calendarStatus === 'unavailable';
-    this.noEvents.textContent = calendarUnavailable ? 'Lịch kinh tế đang gián đoạn'
+    this.noEvents.hidden = items.length > 0 && !this.calendarUnavailable;
+    this.noEvents.textContent = this.calendarUnavailable
+      ? items.length > 0 ? 'Lịch kinh tế đang gián đoạn · Hiển thị dữ liệu lưu gần nhất' : 'Lịch kinh tế đang gián đoạn'
       : this.data ? 'Chưa có sự kiện sắp tới' : 'Đang tải lịch kinh tế…';
   }
 
@@ -351,7 +364,7 @@ export class MarketPulseBar {
   }
 
   private quoteFreshness(ticker: PulseTicker): string {
-    if (this.unavailable || ticker.stale === true) return 'Giá cũ';
+    if (this.unavailable || ticker.stale === true || this.savedQuoteIds.has(ticker.id)) return 'Giá cũ';
     return ticker.stale == null ? 'Chưa rõ độ mới' : '';
   }
 

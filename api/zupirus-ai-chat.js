@@ -11,6 +11,7 @@ import {
   getUpcomingMarketEvents,
   normalizeMarketNumber,
   quoteObservedAt,
+  recentFredObservations,
 } from './_zupirus-market-data.js';
 
 export const config = { runtime: 'edge' };
@@ -20,9 +21,11 @@ const MAX_BODY_BYTES = 96 * 1024;
 const MAX_MODEL_BODY_BYTES = 64 * 1024;
 const REQUEST_DEADLINE_MS = 28_000;
 const MODEL_ATTEMPT_MS = 15_000;
+const MODEL_FALLBACK_RESERVE_MS = 1_000;
 const MODEL_MAX_TOKENS = 1_500;
 const MAX_HEADLINES = 8;
 const MIN_RELEVANT_HEADLINES = 3;
+const RECENT_HEADLINE_AGE_MS = 48 * 60 * 60_000;
 const GEMINI_URL = 'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions';
 const GEMINI_FALLBACK_MODELS = ['gemini-2.5-flash', 'gemini-2.5-flash-lite', 'gemini-3.1-flash-lite'];
 const RETRYABLE_MODEL_STATUS = new Set([404, 429, 500, 502, 503, 504]);
@@ -61,7 +64,7 @@ const CONTEXT_KEY_ENTRIES = [
 ];
 
 const CORE_MARKET_SOURCES = ['ecbFx', 'commodities', 'stocks', 'crypto', 'fredDgs10', 'econCalendar', 'macroSignals'];
-const FX_PAIRS = /\b(usd|eur|gbp|jpy|aud|nzd|cad|chf|cny)\s?(usd|eur|gbp|jpy|aud|nzd|cad|chf|cny)\b/g;
+const FX_PAIRS = /\b(usd|eur|gbp|jpy|aud|nzd|cad|chf|cny|inr|try)\s?(usd|eur|gbp|jpy|aud|nzd|cad|chf|cny|inr|try)\b/g;
 const PRIMARY_FX_SYMBOLS = ['EURUSD=X', 'USDJPY=X', 'GBPUSD=X', 'AUDUSD=X', 'USDCAD=X', 'USDCHF=X', 'USDCNY=X'];
 const COMMODITY_SYMBOLS = ['GC=F', 'SI=F', 'CL=F', 'BZ=F', 'NG=F', 'HG=F'];
 const STOCK_SYMBOLS = ['^GSPC', '^NDX', '^IXIC', '^DJI', '^RUT'];
@@ -231,34 +234,48 @@ function planMarketContext(history) {
   return { ...query, dxy, sourceNames, includeSnapshotFallback: requested.length > 0 || overview };
 }
 
-function rankHeadlines(input, plan) {
-  const unique = new Set();
-  return input.flatMap((entry) => {
-    if (typeof entry?.title !== 'string') return [];
+function freshHeadline(pubDate, now) {
+  const age = now - Date.parse(pubDate);
+  return age >= 0 && age <= RECENT_HEADLINE_AGE_MS;
+}
+
+function observedBy(value, now) {
+  const at = asIsoTimestamp(value);
+  return Date.parse(at) <= now ? at : null;
+}
+
+function rankHeadlines(input, plan, now) {
+  const unique = new Map();
+  for (const entry of input) {
+    if (typeof entry?.title !== 'string') continue;
     const title = entry.title.trim().slice(0, 200);
     const key = normalizeTopicText(title);
-    if (!key || unique.has(key)) return [];
-    unique.add(key);
+    if (!key) continue;
 
     const headlinePairs = [...key.matchAll(FX_PAIRS)].map(([, base, quote]) => (base + quote).toUpperCase());
     const relevance = plan.topics.filter(({ news }) => news.test(key)).length
       + 2 * plan.fxPairs.filter((pair) => headlinePairs.includes(pair)).length;
-    if (plan.topics.length > 0 && relevance === 0) return [];
-    const pubDate = asIsoTimestamp(entry.pubDate);
-    const source = typeof entry.source === 'string' ? entry.source.trim().slice(0, 80) : '';
-    return [{ title, source, pubDate, relevance }];
-  }).sort((a, b) => b.relevance - a.relevance || (b.pubDate || '').localeCompare(a.pubDate || ''))
+    if (plan.topics.length > 0 && relevance === 0) continue;
+    const pubDate = observedBy(entry.pubDate, now);
+    const recent = freshHeadline(pubDate, now);
+    if (!unique.has(key) || (recent && !unique.get(key).recent)) {
+      const source = typeof entry.source === 'string' ? entry.source.trim().slice(0, 80) : '';
+      unique.set(key, { title, source, pubDate, relevance, recent });
+    }
+  }
+  return [...unique.values()].sort((a, b) => Number(b.recent) - Number(a.recent)
+    || b.relevance - a.relevance || (b.pubDate || '').localeCompare(a.pubDate || ''))
     .slice(0, MAX_HEADLINES)
     .map(({ title, source, pubDate }) => ({ title, source, pubDate }));
 }
 
-function formatQuoteItem(q) {
+function formatQuoteItem(q, now) {
   const sym = q.symbol || q.ticker || q.id || q.name || '?';
   const name = q.name && q.name !== sym ? ` (${q.name})` : '';
   const price = normalizeMarketNumber(q.price ?? q.current_price ?? q.regularMarketPrice ?? q.value);
   const change = normalizeMarketNumber(q.changePct ?? q.changePercent ?? q.change_pct ?? q.price_change_percentage_24h ?? q.change);
-  const asOf = quoteObservedAt(q);
-  const priceText = price.toLocaleString('en-US', { maximumFractionDigits: 4 });
+  const asOf = observedBy(quoteObservedAt(q), now);
+  const priceText = price.toLocaleString('en-US', { maximumFractionDigits: price < 0.01 ? 8 : 4 });
   const changeText = change === null ? '' : ` (${change >= 0 ? '+' : ''}${change.toFixed(2)}%)`;
   const basis = typeof sym === 'string' && sym.endsWith('=F') ? ' (kỳ hạn)' : '';
   const provider = typeof q.priceSource === 'string' ? q.priceSource.trim().slice(0, 60) : '';
@@ -274,16 +291,42 @@ function pickPriorityQuotes(raw, prioritySymbols, limit, strictSelection = false
   return [...new Set(strictSelection ? preferred : [...preferred, ...list])].slice(0, limit);
 }
 
-function lastFredObs(raw) {
-  const obs = raw?.series?.observations || raw?.observations || [];
-  if (!Array.isArray(obs) || obs.length === 0) return null;
-  for (let i = obs.length - 1; i >= 0; i--) {
-    const value = normalizeMarketNumber(obs[i]?.value);
-    if (value !== null) {
-      return { value, date: asIsoTimestamp(obs[i].date) };
-    }
+function withRequestedFxQuotes(raw, pairs, now) {
+  const quotes = extractQuotesArray(raw);
+  const bySymbol = new Map(quotes.filter((q) => q).map((q) => [String(q.symbol ?? q.ticker ?? '').toUpperCase(), q]));
+  const derived = [];
+  for (const pair of pairs) {
+    const symbol = `${pair}=X`;
+    const recorded = bySymbol.get(symbol);
+    if (normalizeMarketNumber(recorded?.price ?? recorded?.regularMarketPrice) > 0) continue;
+    const reverse = bySymbol.get(`${pair.slice(3)}${pair.slice(0, 3)}=X`);
+    const price = normalizeMarketNumber(reverse?.price ?? reverse?.regularMarketPrice);
+    const priceAt = reverse && observedBy(quoteObservedAt(reverse), now);
+    if (!(price > 0) || !priceAt) continue;
+    const change = normalizeMarketNumber(reverse.changePct ?? reverse.changePercent);
+    derived.push({
+      symbol,
+      price: 1 / price,
+      priceAt,
+      changePct: change !== null && change > -100 ? -change / (1 + change / 100) : null,
+      priceSource: `Tính nghịch đảo từ ${pair.slice(3)}/${pair.slice(0, 3)}`,
+    });
   }
-  return null;
+  return [...quotes, ...derived];
+}
+
+function referenceFx(rates, pair, now) {
+  const value = rates[pair];
+  if (normalizeMarketNumber(value?.rate ?? value) > 0) return value;
+  const base = pair.slice(0, 3);
+  const quote = pair.slice(3);
+  const eurBase = rates[`EUR${base}`];
+  const eurQuote = rates[`EUR${quote}`];
+  const date = observedBy(eurBase?.date, now);
+  const baseRate = normalizeMarketNumber(eurBase?.rate);
+  const quoteRate = quote === 'EUR' ? 1 : normalizeMarketNumber(eurQuote?.rate);
+  if (!date || !(baseRate > 0) || !(quoteRate > 0) || (quote !== 'EUR' && observedBy(eurQuote?.date, now) !== date)) return null;
+  return { rate: Number((quoteRate / baseRate).toPrecision(8)), date, derived: true };
 }
 
 function parseTrailingActions(rawReply) {
@@ -337,8 +380,8 @@ function parseTrailingActions(rawReply) {
 }
 
 async function buildSystemContext(clientHeadlines, plan, now, signal) {
-  const browserHeadlines = plan.sourceNames.size > 0 ? rankHeadlines(clientHeadlines, plan) : [];
-  const includeNewsFallback = plan.sourceNames.size > 0 && browserHeadlines.length < MIN_RELEVANT_HEADLINES;
+  const browserHeadlines = plan.sourceNames.size > 0 ? rankHeadlines(clientHeadlines, plan, now) : [];
+  const includeNewsFallback = plan.sourceNames.size > 0 && browserHeadlines.filter(({ pubDate }) => freshHeadline(pubDate, now)).length < MIN_RELEVANT_HEADLINES;
   const entries = CONTEXT_KEY_ENTRIES.filter(([name]) =>
     plan.sourceNames.has(name)
     || (name === 'riskScoresFallback' && plan.sourceNames.has('riskScores'))
@@ -353,12 +396,13 @@ async function buildSystemContext(clientHeadlines, plan, now, signal) {
     if (!summary) return;
     const value = data[key];
     const snapshotAt = [value?.asOf, value?.updatedAt, value?.fetchedAt, value?.timestamp]
-      .map(asIsoTimestamp).find(Boolean) ?? null;
+      .map((value) => observedBy(value, now)).find(Boolean) ?? null;
     excerpts.push({ key, source: SOURCE_PROVENANCE[key] ?? 'FRED', observedAt, snapshotAt, summary: summary.slice(0, 1_400) });
   };
   let hasLiveSnapshot = false;
   const addQuotes = (key, label, symbols, limit, strict = false) => {
-    const quotes = pickPriorityQuotes(data[key], symbols, limit, strict);
+    const raw = key === 'commodities' ? withRequestedFxQuotes(data[key], plan.fxPairs, now) : data[key];
+    const quotes = pickPriorityQuotes(raw, symbols, limit, strict);
     if (quotes.length === 0) return;
     hasLiveSnapshot ||= quotes.some((quote) => {
       const observedAt = quoteObservedAt(quote);
@@ -366,7 +410,7 @@ async function buildSystemContext(clientHeadlines, plan, now, signal) {
       const ageMs = now - Date.parse(observedAt);
       return ageMs >= 0 && ageMs <= 30 * 60_000;
     });
-    addExcerpt(key, `${label}: ${quotes.map(formatQuoteItem).join(' | ')}`);
+    addExcerpt(key, `${label}: ${quotes.map((quote) => formatQuoteItem(quote, now)).join(' | ')}`);
   };
   const requestedSymbols = plan.text.match(/\b(?:aapl|msft|nvda|tsla)\b/g) ?? [];
   addQuotes('stocks', 'Chứng khoán và chỉ số',
@@ -416,19 +460,20 @@ async function buildSystemContext(clientHeadlines, plan, now, signal) {
 
   // 5. ECB FX Rates
   if (data.ecbFx?.rates && typeof data.ecbFx.rates === 'object') {
-    const r = data.ecbFx.rates;
-    const currencies = new Set(plan.fxPairs.flatMap((pair) => [pair.slice(0, 3), pair.slice(3)]));
-    const rank = (pair) => plan.fxPairs.includes(pair) ? 2 : currencies.has(pair.slice(3)) ? 1 : 0;
-    const pairs = Object.entries(r)
-      .filter(([, v]) => normalizeMarketNumber(v?.rate ?? v) > 0)
-      .sort(([a], [b]) => rank(b) - rank(a))
-      .slice(0, plan.fxPairs.length > 0 ? 4 : 6)
-      .map(([pair, value]) => {
-        const rate = value?.rate ?? value;
-        const change = getEcbChangePct(rate, value?.change1d);
-        const date = asIsoTimestamp(value?.date)?.slice(0, 10);
-        return `${pair}=${rate}${change === null ? '' : ` (${change >= 0 ? '+' : ''}${change.toFixed(2)}%)`}${date ? ` [${date}]` : ''}`;
-      });
+    const rates = data.ecbFx.rates;
+    const entries = plan.fxPairs.length > 0
+      ? plan.fxPairs.map((pair) => [pair, referenceFx(rates, pair, now)])
+      : Object.entries(rates);
+    const pairs = entries.filter(([, value]) => {
+      const rate = normalizeMarketNumber(value?.rate ?? value);
+      return rate > 0 && (!value?.date || observedBy(value.date, now));
+    }).slice(0, 6).map(([pair, value]) => {
+      const rate = value?.rate ?? value;
+      const change = getEcbChangePct(rate, value?.change1d);
+      const date = observedBy(value?.date, now)?.slice(0, 10);
+      const derivation = value?.derived ? ' (tính từ tỷ giá EUR)' : '';
+      return `${pair}=${rate}${change === null ? '' : ` (${change >= 0 ? '+' : ''}${change.toFixed(2)}%)`}${date ? ` [${date}]` : ''}${derivation}`;
+    });
     if (pairs.length > 0) addExcerpt('ecbFx', `Tỷ giá tham chiếu ECB: ${pairs.join(' | ')}`);
   }
 
@@ -444,7 +489,7 @@ async function buildSystemContext(clientHeadlines, plan, now, signal) {
     ['VIX', 'fredVix', ''],
   ];
   for (const [lbl, key, unit] of fredItems) {
-    const obs = lastFredObs(data[key]);
+    const [obs] = recentFredObservations(data[key], now);
     if (obs) addExcerpt(key, `${lbl}: ${obs.value}${unit}`, obs.date);
   }
 
@@ -553,7 +598,7 @@ async function buildSystemContext(clientHeadlines, plan, now, signal) {
       Object.values(digest?.categories ?? {}).slice(0, 20).flatMap((category) =>
         (Array.isArray(category?.items) ? category.items : []).slice(0, 5)
           .map((item) => ({ title: item?.title, source: item?.source, pubDate: item?.publishedAt }))));
-    resolvedHeadlines = rankHeadlines([...browserHeadlines, ...digestHeadlines], plan);
+    resolvedHeadlines = rankHeadlines([...browserHeadlines, ...digestHeadlines], plan, now);
   }
 
   const orderedKeys = [...plan.sourceNames];
@@ -777,7 +822,14 @@ export default async function handler(req, ctx) {
     const plan = planMarketContext(history);
     const context = await buildSystemContext(clientHeadlines, plan, now, signal);
     const messages = buildModelMessages(history, context, dashboardSummary, now);
-    const reply = await requestModelReply({ llmUrl, llmKey, llmModel, messages, signal });
+    const modelTime = REQUEST_DEADLINE_MS - (Date.now() - now) - MODEL_FALLBACK_RESERVE_MS;
+    const modelSignal = AbortSignal.any([signal, AbortSignal.timeout(Math.max(1, modelTime))]);
+    const reply = await requestModelReply({ llmUrl, llmKey, llmModel, messages, signal: modelSignal })
+      .catch((error) => {
+        signal.throwIfAborted();
+        if (modelSignal.aborted) return null;
+        throw error;
+      });
     signal.throwIfAborted();
     const fallback = reply ? null : buildSnapshotFallback(context, plan);
     if (!reply && !fallback) return jsonResponse({ error: 'llm_upstream_error' }, 502, headers);

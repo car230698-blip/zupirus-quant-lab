@@ -181,6 +181,8 @@ COPY scripts/shared/news-digest-editions.json ./scripts/shared/news-digest-editi
 COPY scripts/shared/news-digest-warm-cells.json ./scripts/shared/news-digest-warm-cells.json
 COPY scripts/_seed-utils.mjs ./scripts/_seed-utils.mjs
 COPY scripts/seed-economic-calendar.mjs scripts/_econ-actuals.mjs ./scripts/
+COPY scripts/seed-fred-rates.mjs scripts/_fred-seeder.mjs ./scripts/
+COPY scripts/seed-ecb-fx-rates.mjs scripts/_content-age-helpers.mjs ./scripts/
 COPY scripts/_env-file.mjs ./scripts/_env-file.mjs
 # _seed-envelope-source.mjs and _seed-contract.mjs are transitively imported
 # by _seed-utils.mjs (lines 9-10) and by seed-chokepoint-flows.mjs /

@@ -56,6 +56,7 @@ jobs:
         run: >-
           node scripts/run-parallel-checks.mjs --concurrency=2 --serial=lint
           lint:overlay-reload-policy
+          lint:panel-content-writes
           lint:outbound-deadlines
           lint:rate-limit-policies
           lint:unicode

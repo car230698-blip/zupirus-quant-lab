@@ -47,7 +47,7 @@ function stubChatUpstreams(t, snapshot, modelResponse) {
     const body = typeof init?.body === 'string' ? JSON.parse(init.body) : await input.json();
     if (url === modelUrl) {
       requests.push(body);
-      return modelResponse();
+      return modelResponse(init.signal);
     }
     assert.equal(new URL(url).origin, redisOrigin);
     if (Array.isArray(body) && body.every(([command]) => command === 'GET')) {
@@ -116,6 +116,7 @@ test('chat separates data from instructions and describes available source cover
 });
 
 test('chat reads scoped FX sources and prefers exact pair evidence and headlines', async (t) => {
+  t.mock.method(Date, 'now', () => Date.parse('2026-12-04T16:00:00Z'));
   withSettings(t);
   const { keys, requests } = stubChatUpstreams(t, {
     [ecbKey]: { rates: { EURUSD: { rate: 1.1 }, EURJPY: { rate: 161, date: '2026-12-04' } } },
@@ -143,7 +144,7 @@ test('chat reads scoped FX sources and prefers exact pair evidence and headlines
   assert.deepEqual(referenceData.headlines.map(({ title }) => title), [
     'EUR/JPY biến động mạnh', 'BOJ kỳ vọng tăng lãi suất', 'ECB cập nhật tỷ giá',
   ]);
-  assert.match(referenceData.snapshotExcerpts[0].summary, /EURJPY=161 \[2026-12-04\].*EURUSD=1\.1/);
+  assert.match(referenceData.snapshotExcerpts[0].summary, /EURJPY=161 \[2026-12-04\]/);
   assert.match(referenceData.snapshotExcerpts[1].summary, /EURJPY=X: 161\.25 \[Yahoo Finance · 2026-12-04T14:35:00\.000Z\]/);
   assert.doesNotMatch(referenceData.snapshotExcerpts[1].summary, /GC=F/);
   assert.equal((await response.json()).replyMode, 'model');
@@ -203,3 +204,63 @@ for (const [ageMs, expected] of [[365 * 86_400_000, false], [-60_000, false], [6
     assert.equal(payload.hasLiveSnapshot, expected);
   });
 }
+
+test('chat derives requested FX directions from dated observations', async (t) => {
+  withSettings(t);
+  t.mock.method(Date, 'now', () => Date.parse('2026-12-07T12:00:00Z'));
+  stubChatUpstreams(t, {
+    [ecbKey]: { rates: { EURJPY: { rate: 160, date: '2026-12-04' }, EURUSD: { rate: 1.12, date: '2026-12-04' } } },
+    [commoditiesKey]: { quotes: [
+      { symbol: 'USDJPY=X', price: 145, priceAt: '2026-12-07T11:55:00Z' },
+      { symbol: 'USDINR=X', price: 86, priceAt: '2026-12-07T11:55:00Z' },
+    ] },
+  }, () => new Response(null, { status: 503 }));
+  const response = await chat(request({ body: JSON.stringify({
+    messages: [{ role: 'user', content: 'JPY/USD và USD/INR' }],
+  }) }));
+  assert.equal(response.status, 200);
+  const body = await response.json();
+  assert.equal(body.replyMode, 'snapshot');
+  assert.match(body.reply, /JPYUSD=0\.007.*tính từ tỷ giá EUR/);
+  assert.match(body.reply, /JPYUSD=X: 0\.00689655/);
+  assert.match(body.reply, /USDINR=X: 86/);
+});
+
+test('chat excludes future FRED data and checks the digest when browser news is old', async (t) => {
+  withSettings(t);
+  t.mock.method(Date, 'now', () => Date.parse('2026-12-07T12:00:00Z'));
+  const { keys, requests } = stubChatUpstreams(t, {
+    'economic:fred:v1:DGS10:0': { observations: [
+      { value: 4.03, date: '2026-12-04' }, { value: 9.99, date: '2099-12-01' },
+    ] },
+    'news:digest:v1:finance:vi': { categories: { rates: { items: [
+      { title: 'Fed cập nhật chính sách', publishedAt: '2026-12-07T11:00:00Z' },
+    ] } } },
+  }, () => Response.json({ choices: [{ message: { content: 'Tóm tắt dữ liệu.' } }] }));
+  const response = await chat(request({ body: JSON.stringify({
+    messages: [{ role: 'user', content: 'Tin Fed hiện tại?' }],
+    headlines: ['Fed A', 'Fed B', 'Fed C'].map((title) => ({ title, pubDate: '2001-01-01' })),
+  }) }));
+  assert.equal(response.status, 200);
+  assert.ok(keys.includes('news:digest:v1:finance:vi'));
+  const { referenceData } = JSON.parse(requests[0].messages.at(-1).content);
+  assert.equal(referenceData.headlines[0].title, 'Fed cập nhật chính sách');
+  assert.match(JSON.stringify(referenceData.snapshotExcerpts), /4\.03%/);
+  assert.doesNotMatch(JSON.stringify(referenceData.snapshotExcerpts), /9\.99%/);
+});
+
+test('chat has a bounded model deadline that leaves time for the snapshot', async (t) => {
+  withSettings(t);
+  const originalTimeout = AbortSignal.timeout.bind(AbortSignal);
+  t.mock.method(AbortSignal, 'timeout', (ms) => originalTimeout(ms > 20_000 && ms < 28_000 ? 30 : ms));
+  const keepAlive = setTimeout(() => {}, 1_000);
+  t.after(() => clearTimeout(keepAlive));
+  stubChatUpstreams(t, {
+    [ecbKey]: { rates: { EURJPY: { rate: 160 } } },
+  }, (signal) => new Promise((_, reject) => {
+    signal.addEventListener('abort', () => reject(signal.reason), { once: true });
+  }));
+  const response = await chat(request());
+  assert.equal(response.status, 200);
+  assert.equal((await response.json()).replyMode, 'snapshot');
+});

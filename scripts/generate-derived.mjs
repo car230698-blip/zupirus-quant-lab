@@ -61,15 +61,6 @@ export async function checkSteps(steps, { concurrency = CHECK_CONCURRENCY, runne
 
 async function main() {
   const checkOnly = process.argv.includes('--check');
-  // The product config has no --check; it is cheap and deterministic, so the
-  // write mode always runs it (the pre-push pro-test gate checks it).
-  if (!checkOnly) {
-    const config = run([...TSX, 'scripts/generate-product-config.mjs']);
-    if (!config.ok) {
-      console.error(`generate: product config failed:\n${config.output}`);
-      return 1;
-    }
-  }
   const regenerated = new Set();
   for (let pass = 0; ; pass++) {
     const stale = await checkSteps(STEPS);

@@ -40,7 +40,7 @@ Hướng dẫn Docker nằm trong [SELF_HOSTING.md](SELF_HOSTING.md). Node.js si
 - `scripts/ais-relay.cjs` và các seeder trong `scripts/` phụ trách ghi dữ liệu nền.
 - `/api/sidecar-health` xác nhận dịch vụ Node.js của bản Docker đang phản hồi. Mức độ sẵn sàng của dữ liệu phụ thuộc nguồn và cache.
 - `middleware.ts` và `vercel.json` quản lý các đường dẫn và phản hồi trên bản Vercel. Cấu hình Nginx của ảnh tự triển khai nằm trong `docker/`.
-- Docker Compose chạy bộ cập nhật lịch kinh tế sau khi Redis REST khởi động. Bộ cập nhật chạy mỗi 12 giờ và thử lại sau 15 phút nếu gặp lỗi. Có thể đặt `FRED_API_KEY` để bổ sung các kỳ công bố và số liệu Mỹ.
+- Docker Compose cập nhật lịch kinh tế và tỷ giá tham chiếu ECB sau khi Redis REST khởi động. Khi có `FRED_API_KEY`, tác vụ cũng nạp dữ liệu FRED, gồm US10Y và VIX. Tác vụ chạy mỗi 12 giờ và thử lại sau 15 phút nếu gặp lỗi.
 
 ## 5. Kiểm thử
 

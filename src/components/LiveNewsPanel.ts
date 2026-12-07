@@ -638,11 +638,13 @@ export class LiveNewsPanel extends Panel {
 
     requestAnimationFrame(() => overlay.classList.add('active'));
 
+    const management = new AbortController();
     import('@/live-channels-window').then(async ({ initLiveChannelsWindow }) => {
-      await initLiveChannelsWindow(container);
+      if (!management.signal.aborted) await initLiveChannelsWindow(container, management.signal);
     }).catch(console.error);
 
     const dismiss = () => {
+      management.abort();
       focusTrap.deactivate();
       overlay.remove();
       document.removeEventListener('keydown', onKey);

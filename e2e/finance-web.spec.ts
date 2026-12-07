@@ -52,6 +52,57 @@ test('Finance calendar distinguishes a source outage from an empty schedule', as
   await expect(page.getByText('Chưa có sự kiện sắp tới')).toBeVisible();
 });
 
+test('Finance standalone settings can return to the dashboard on mobile', async ({ page, baseURL }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.route('**/*', (route) => {
+    const url = new URL(route.request().url());
+    if (url.origin !== baseURL) return route.abort();
+    return url.pathname.startsWith('/api/') ? route.fulfill({ status: 503, json: {} }) : route.continue();
+  });
+  await page.goto('/dashboard?settings=1');
+  const featureToggle = page.locator('#panelToggles button[aria-pressed]').first();
+  await expect(featureToggle).toBeVisible();
+  await featureToggle.focus();
+  await expect(featureToggle).toBeFocused();
+  await page.locator('#settingsWindowClose').click();
+  await expect(page).toHaveURL(new RegExp('/dashboard$'));
+
+  await page.goto('/dashboard?live-channels=1');
+  await expect(page.getByRole('link', { name: /dashboard/i })).toBeVisible();
+  await expect(page.getByRole('button', { name: /move down/i }).first()).toBeEnabled();
+  await page.getByRole('link', { name: /dashboard/i }).click();
+  await expect(page).toHaveURL(new RegExp('/dashboard$'));
+});
+
+test('Finance keeps the calendar and market cache independently during refresh', async ({ page, baseURL }) => {
+  let pollRequests = 0;
+  await page.clock.install();
+  await page.route('**/*', (route) => {
+    const url = new URL(route.request().url());
+    if (url.origin !== baseURL) return route.abort();
+    if (url.pathname === '/api/market-pulse') {
+      pollRequests++;
+      if (pollRequests === 2) return route.fulfill({ status: 503, json: {} });
+      const tickers = pollRequests === 1 ? [{
+        id: 'DXY', symbol: 'DXY', label: 'DXY', price: 104, source: 'Fixture',
+        stale: false, changePct: null, asOf: new Date().toISOString(), panelId: 'fx',
+      }] : [];
+      return route.fulfill({ json: {
+        status: 'partial', tickers, nextEvent: event, upcomingEvents: [event], calendarStatus: 'ok',
+      } });
+    }
+    return url.pathname.startsWith('/api/') ? route.fulfill({ status: 503, json: {} }) : route.continue();
+  });
+  await page.goto('/dashboard');
+  await page.locator('[data-finance-view="calendar"]').click();
+  await expect(page.getByText(event.title, { exact: false }).last()).toBeVisible();
+  await page.clock.fastForward(61_000);
+  await expect(page.getByText(/Lịch kinh tế đang gián đoạn · Hiển thị dữ liệu lưu gần nhất/)).toBeVisible();
+  await page.clock.fastForward(61_000);
+  await expect(page.getByText(/Lịch kinh tế đang gián đoạn/)).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /DXY.*Giá cũ/i })).toBeVisible();
+});
+
 test('Finance guests can dismiss the dashboard tab limit without signing in', async ({ page, baseURL }) => {
   await page.addInitScript(() => {
     const tabs = ['tab-1', 'tab-2', 'tab-3'].map((id) => ({

@@ -32,5 +32,7 @@ jobs:
           api/zupirus-ai-chat.test.mjs
           scripts/ais-relay-seed-fetchedat.test.cjs
       - run: npm run build:finance
+      - run: npm run bundle:check
+      - run: npm run bundle:check:embed
       - run: npx playwright install --with-deps chromium --only-shell
       - run: npm run test:e2e:finance

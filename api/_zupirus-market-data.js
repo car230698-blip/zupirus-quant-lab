@@ -43,6 +43,19 @@ export function quoteObservedAt(quote) {
     quote.observationDate, quote.date].map(asIsoTimestamp).find(Boolean) ?? null;
 }
 
+export function recentFredObservations(raw, nowMs, limit = 1) {
+  const rows = raw?.series?.observations ?? raw?.observations;
+  if (!Array.isArray(rows)) return [];
+  const byDate = new Map();
+  for (const row of rows) {
+    const date = asIsoDay(row?.date);
+    const value = normalizeMarketNumber(row?.value);
+    if (date && Date.parse(date) <= nowMs && value !== null) byDate.set(date, value);
+  }
+  return [...byDate].sort(([a], [b]) => b.localeCompare(a)).slice(0, limit)
+    .map(([date, value]) => ({ date, value }));
+}
+
 export function eventReleaseTimestamp(event) {
   const release = asIsoTimestamp(event?.releaseAt);
   if (release && ISO_INSTANT.test(release)) return Date.parse(release);

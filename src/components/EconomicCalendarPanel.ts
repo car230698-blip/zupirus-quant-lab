@@ -41,16 +41,28 @@ interface EconomicEvent {
   estimate: string;
   previous: string;
   unit: string;
+  releaseAt: number;
 }
 
 function groupByDate(events: EconomicEvent[]): Map<string, EconomicEvent[]> {
   const map = new Map<string, EconomicEvent[]>();
   for (const ev of events) {
-    const key = ev.date || 'Unknown';
+    const key = eventDay(ev) || 'Unknown';
     if (!map.has(key)) map.set(key, []);
     map.get(key)!.push(ev);
   }
-  return map;
+  return new Map([...map].sort(([a], [b]) => a.localeCompare(b)));
+}
+
+function releaseTime(event: EconomicEvent): Date | null {
+  if (!Number.isFinite(event.releaseAt) || event.releaseAt <= 0) return null;
+  const date = new Date(event.releaseAt);
+  return Number.isNaN(date.getTime()) ? null : date;
+}
+
+function eventDay(event: EconomicEvent): string {
+  const time = releaseTime(event);
+  return time ? localYmd(time) : event.date;
 }
 
 function formatDateGroup(dateStr: string): string {
@@ -80,6 +92,8 @@ function countdown(dateStr: string): string {
 
 export class EconomicCalendarPanel extends Panel {
   private _hasData = false;
+  private _notice = '';
+  private _requestId = 0;
   private _events: EconomicEvent[] = [];
   private _region: RegionFilter = 'all';
 
@@ -97,30 +111,43 @@ export class EconomicCalendarPanel extends Panel {
   }
 
   public async fetchData(): Promise<boolean> {
-    this.showLoading('Loading economic calendar...');
+    const requestId = ++this._requestId;
+    if (!this._hasData) this.showLoading('Loading economic calendar...');
     try {
       const client = getEconomicClient();
       const today = new Date();
-      // Local-time day keys: toISOString() is UTC-based and shifted the
-      // window a day for users far from UTC, dropping their local "today".
-      const fromDate = localYmd(today);
-      const toDate = localYmd(addLocalDays(today, 30));
+      const fromDate = localYmd(addLocalDays(today, -1));
+      const toDate = localYmd(addLocalDays(today, 31));
       const resp = await client.getEconomicCalendar({ fromDate, toDate });
-
-      if (resp.unavailable || !resp.events || resp.events.length === 0) {
-        if (!this._hasData) this.showError('Economic calendar data unavailable.', () => void this.fetchData());
-        return false;
+      if (requestId !== this._requestId) return false;
+      if (resp.unavailable || !Array.isArray(resp.events)) {
+        return this._showUnavailable('Economic calendar data unavailable.');
       }
 
-      this._events = resp.events as EconomicEvent[];
+      const first = localYmd(today);
+      const last = localYmd(addLocalDays(today, 30));
+      this._events = resp.events.filter((ev) => {
+        const day = eventDay(ev);
+        return day >= first && day <= last;
+      });
       this._hasData = true;
+      this._notice = '';
       this._render();
       return true;
     } catch (err) {
-      if (this.isAbortError(err)) return false;
-      if (!this._hasData) this.showError('Failed to load economic calendar.', () => void this.fetchData());
-      return false;
+      if (requestId !== this._requestId || this.isAbortError(err)) return false;
+      return this._showUnavailable('Failed to load economic calendar.');
     }
+  }
+
+  private _showUnavailable(message: string): false {
+    if (this._hasData) {
+      this._notice = `${message} Showing the last loaded schedule.`;
+      this._render();
+    } else {
+      this.showError(message, () => void this.fetchData());
+    }
+    return false;
   }
 
   private _filterEvents(): EconomicEvent[] {
@@ -169,7 +196,9 @@ export class EconomicCalendarPanel extends Panel {
           rightLabel = escapeHtml(fmtVal(ev.actual, ev.unit));
           rightClass = 'ec-actual';
         } else {
-          rightLabel = escapeHtml(countdown(ev.date));
+          const release = releaseTime(ev);
+          const time = release?.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+          rightLabel = escapeHtml([countdown(eventDay(ev)), time].filter(Boolean).join(' · '));
           rightClass = 'ec-countdown';
         }
 
@@ -192,7 +221,8 @@ export class EconomicCalendarPanel extends Panel {
       ? `<tr><td colspan="3" class="ec-empty">${escapeHtml(emptyMsgText)}</td></tr>`
       : '';
 
-    const html = `${this._renderRegionTabs()}<div style="padding:0 14px 12px;">
+    const notice = this._notice ? `<p role="status">${escapeHtml(this._notice)}</p>` : '';
+    const html = `${this._renderRegionTabs()}${notice}<div style="padding:0 14px 12px;">
       <table class="wm-table ec-table">
         <colgroup>
           <col style="width:auto">

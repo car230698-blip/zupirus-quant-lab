@@ -46,11 +46,12 @@ function channelInitials(name: string): string {
   return name.split(/[\s-]+/).map((w) => w[0] ?? '').join('').slice(0, 2).toUpperCase();
 }
 
-export async function initLiveChannelsWindow(containerEl?: HTMLElement): Promise<void> {
+export async function initLiveChannelsWindow(containerEl?: HTMLElement, signal?: AbortSignal): Promise<void> {
   const appEl = containerEl ?? document.getElementById('app');
   if (!appEl) return;
 
   const userCountry = await resolveUserCountryCode();
+  if (signal?.aborted) return;
   const filteredChannels = getFilteredOptionalChannels(userCountry);
   const filteredRegions = getFilteredChannelRegions(userCountry);
   const optionalChannelMap = new Map<string, LiveChannel>();
@@ -67,7 +68,7 @@ export async function initLiveChannelsWindow(containerEl?: HTMLElement): Promise
   }
 
   if (!containerEl) {
-    document.title = `${t('components.liveNews.manage') ?? 'Channel management'} - World Monitor`;
+    document.title = `${t('components.liveNews.manage') ?? 'Channel management'} - Zupirus`;
   }
 
   channels = loadChannelsFromStorage();
@@ -119,7 +120,7 @@ export async function initLiveChannelsWindow(containerEl?: HTMLElement): Promise
       } else {
         target.parentElement?.insertBefore(dragging, target);
       }
-    });
+    }, { signal });
 
     document.addEventListener('mouseup', () => {
       if (!dragging) return;
@@ -133,7 +134,7 @@ export async function initLiveChannelsWindow(containerEl?: HTMLElement): Promise
       }
       dragging = null;
       dragStarted = false;
-    });
+    }, { signal });
   }
 
   function renderList(listEl: HTMLElement): void {
@@ -149,7 +150,30 @@ export async function initLiveChannelsWindow(containerEl?: HTMLElement): Promise
       nameSpan.textContent = ch.name ?? '';
       row.appendChild(nameSpan);
 
-      const removeX = document.createElement('span');
+      for (const [offset, label, icon] of [[-1, 'Move up', '↑'], [1, 'Move down', '↓']] as const) {
+        const move = document.createElement('button');
+        move.type = 'button';
+        move.className = 'live-news-manage-row-move';
+        move.textContent = icon;
+        move.setAttribute('aria-label', `${label}: ${ch.name || ch.id}`);
+        const index = channels.indexOf(ch);
+        move.disabled = index + offset < 0 || index + offset >= channels.length;
+        move.addEventListener('click', () => {
+          channels.splice(index, 1);
+          channels.splice(index + offset, 0, ch);
+          saveChannelsToStorage(channels);
+          renderList(listEl);
+          const moved = listEl.querySelector<HTMLElement>(`[data-channel-id="${CSS.escape(ch.id)}"]`);
+          const moves = moved?.querySelectorAll<HTMLButtonElement>('.live-news-manage-row-move');
+          const sameDirection = moves?.[offset < 0 ? 0 : 1];
+          (sameDirection?.disabled ? moves?.[offset < 0 ? 1 : 0] : sameDirection)?.focus();
+        });
+        row.appendChild(move);
+      }
+
+      const removeX = document.createElement('button');
+      removeX.type = 'button';
+      removeX.setAttribute('aria-label', `Remove: ${ch.name || ch.id}`);
       removeX.className = 'live-news-manage-row-remove-x';
       removeX.textContent = '✕';
       removeX.addEventListener('click', (e) => {
@@ -430,6 +454,7 @@ export async function initLiveChannelsWindow(containerEl?: HTMLElement): Promise
   setTrustedHtml(appEl, trustedHtml(`
     <div class="live-channels-window-shell">
       <div class="live-channels-window-header">
+        ${containerEl ? '' : '<a href="/dashboard" class="live-channels-dashboard-link">← Dashboard</a>'}
         <span class="live-channels-window-title">${escapeHtml(t('components.liveNews.manage') ?? 'Channel management')}</span>
       </div>
       <div class="live-channels-window-content">
