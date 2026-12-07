@@ -9,8 +9,9 @@ services:
     build:
       context: .
       dockerfile: Dockerfile
-      # Build-time privacy switches; they apply only with --build (SELF_HOSTING.md).
+      # These arguments apply when building the web image (SELF_HOSTING.md).
       args:
+        ZUPIRUS_BUILD_COMMIT: "${ZUPIRUS_BUILD_COMMIT:-}"
         VITE_ANALYTICS_ENABLED: "${VITE_ANALYTICS_ENABLED:-true}"
         VITE_LIVE_MEDIA_PANELS_ENABLED: "${VITE_LIVE_MEDIA_PANELS_ENABLED:-true}"
         VITE_COUNTRY_OVERRIDES_URL: "${VITE_COUNTRY_OVERRIDES_URL:-}"

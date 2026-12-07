@@ -16,11 +16,11 @@ test ! -e .env && {
 } > .env
 ```
 
-Chạy các lệnh sau tại thư mục gốc của kho.
+Chạy các lệnh sau từ checkout sạch tại thư mục gốc của kho. Gắn mã commit vào ảnh web để có thể đối chiếu bản đang phục vụ.
 
 ```sh
 docker compose config --quiet
-docker compose build worldmonitor ais-relay redis-rest
+ZUPIRUS_BUILD_COMMIT="$(git rev-parse HEAD)" docker compose build worldmonitor ais-relay redis-rest
 docker compose up -d --pull never
 ```
 
@@ -39,10 +39,12 @@ Nếu chưa có ảnh Redis trên máy, chạy `docker compose pull redis` trư�
 ```sh
 docker compose ps
 curl -fsS http://localhost:3000/api/sidecar-health
+curl -fsS http://localhost:3000/build-hash.txt
 docker compose logs --tail=100 worldmonitor ais-relay
 ```
 
 `/api/sidecar-health` kiểm tra máy chủ API trong container. Dashboard và các API dữ liệu cần được kiểm tra riêng để xác nhận dữ liệu đã được nạp.
+So sánh `/build-hash.txt` với `git rev-parse HEAD` để xác định bản web. Giá trị `dev` nghĩa là lần build thiếu mã commit. Khi Vercel hoặc Railway cung cấp mã commit Git, bản build đọc biến của nền tảng nếu không đặt `ZUPIRUS_BUILD_COMMIT`.
 
 Sau khi lấy phiên bản mã nguồn mới, chạy lại bước build và khởi động. Dùng `docker compose down` khi cần dừng. Volume Redis được giữ để phục vụ lần khởi động tiếp theo.
 

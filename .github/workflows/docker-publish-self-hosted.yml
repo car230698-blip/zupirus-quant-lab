@@ -113,6 +113,7 @@ jobs:
           sbom: false
           platforms: linux/amd64
           tags: worldmonitor-smoke:candidate
+          build-args: ZUPIRUS_BUILD_COMMIT=${{ github.sha }}
           cache-from: type=gha,scope=${{ matrix.image }}
           cache-to: type=gha,mode=max,scope=${{ matrix.image }}
 
@@ -167,6 +168,12 @@ jobs:
             fi
           done
 
+          if [ "$(curl -fsS http://127.0.0.1:8080/build-hash.txt)" != "$GITHUB_SHA" ] ||
+             [ "$(curl -fsS http://127.0.0.1:8080/client-compat.txt | tail -n 1)" != "$GITHUB_SHA" ]; then
+            echo "::error::The app image metadata does not match the checked-out commit."
+            failed="yes"
+          fi
+
           if [ -n "$failed" ]; then
             echo "::error::Image smoke test failed; nothing will be published."
             exit 1
@@ -181,6 +188,7 @@ jobs:
           sbom: true
           platforms: linux/amd64,linux/arm64
           tags: ${{ steps.meta.outputs.tags }}
+          build-args: ${{ matrix.smoke && format('ZUPIRUS_BUILD_COMMIT={0}', github.sha) || '' }}
           labels: ${{ steps.meta.outputs.labels }}
           annotations: ${{ steps.meta.outputs.annotations }}
           # Distinct cache scope per matrix leg: the three images share

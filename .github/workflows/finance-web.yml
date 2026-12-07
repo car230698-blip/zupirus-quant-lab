@@ -32,6 +32,13 @@ jobs:
           api/zupirus-ai-chat.test.mjs
           scripts/ais-relay-seed-fetchedat.test.cjs
       - run: npm run build:finance
+        env:
+          ZUPIRUS_BUILD_COMMIT: ${{ github.sha }}
+      - name: Verify dashboard build identity
+        run: |
+          test "$(cat dist/build-hash.txt)" = "$GITHUB_SHA"
+          test "$(tail -n 1 dist/client-compat.txt)" = "$GITHUB_SHA"
+          grep -F -- "$GITHUB_SHA" dist/assets/main-*.js > /dev/null
       - run: npm run bundle:check
       - run: npm run bundle:check:embed
       - run: npx playwright install --with-deps chromium --only-shell

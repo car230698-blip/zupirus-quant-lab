@@ -1084,7 +1084,14 @@ export default defineConfig(({ mode, command }) => {
   // fork, CI) behaves exactly as before rather than failing. Matching is by
   // debug ID — the plugin stamps the same id into the bundle and its map.
   const uploadSourceMapsToSentry = Boolean(process.env.SENTRY_AUTH_TOKEN);
-  const sentryBuild = getSentryBuildMetadata(pkg.version, process.env.VERCEL_GIT_COMMIT_SHA ?? 'dev');
+  const commit = process.env.ZUPIRUS_BUILD_COMMIT?.trim()
+    || process.env.VERCEL_GIT_COMMIT_SHA?.trim()
+    || process.env.RAILWAY_GIT_COMMIT_SHA?.trim();
+  if (commit && !/^[0-9a-f]{40}$/i.test(commit)) {
+    throw new Error('Build commit must be a full 40-character Git SHA.');
+  }
+  const buildHash = commit?.toLowerCase() || 'dev';
+  const sentryBuild = getSentryBuildMetadata(pkg.version, buildHash);
   const publishSentryRelease = process.env.VERCEL_ENV === 'production' && Boolean(sentryBuild.dist);
   const skewDeploymentId = isDesktopBuild ? null : resolveVercelSkewDeploymentId(process.env);
 
@@ -1109,11 +1116,7 @@ export default defineConfig(({ mode, command }) => {
       // Resolved + build-time validated above (devDependencies fallback +
       // non-empty + major-pairing guards).
       __CLERK_JS_VERSION__: JSON.stringify(CLERK_JS_VERSION),
-      // Vercel sets VERCEL_GIT_COMMIT_SHA on production + preview builds.
-      // Local `vite build` falls back to 'dev' — installStaleBundleCheck
-      // detects the marker and skips the comparison so dev tabs don't
-      // reload on every focus.
-      __BUILD_HASH__: JSON.stringify(process.env.VERCEL_GIT_COMMIT_SHA ?? 'dev'),
+      __BUILD_HASH__: JSON.stringify(buildHash),
     },
     plugins: [
       // Ship readable dashboard stack traces to Sentry. Without this every
@@ -1153,11 +1156,10 @@ export default defineConfig(({ mode, command }) => {
         name: 'wm-emit-build-hash',
         apply: 'build',
         generateBundle() {
-          const BUILD_SHA = process.env.VERCEL_GIT_COMMIT_SHA ?? 'dev';
           this.emitFile({
             type: 'asset',
             fileName: 'build-hash.txt',
-            source: BUILD_SHA,
+            source: buildHash,
           });
           // The compatibility marker a tab on an older build reads after it
           // sees a new hash. Unchanged marker: the tab updates when hidden and
@@ -1168,7 +1170,7 @@ export default defineConfig(({ mode, command }) => {
           this.emitFile({
             type: 'asset',
             fileName: 'client-compat.txt',
-            source: `${CLIENT_COMPAT}\n${BUILD_SHA}\n`,
+            source: `${CLIENT_COMPAT}\n${buildHash}\n`,
           });
         },
       },

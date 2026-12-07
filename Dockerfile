@@ -39,6 +39,9 @@ ARG VITE_LIVE_MEDIA_PANELS_ENABLED=true
 ARG VITE_COUNTRY_OVERRIDES_URL
 ARG VITE_PMTILES_URL
 
+ARG ZUPIRUS_BUILD_COMMIT
+ARG RAILWAY_GIT_COMMIT_SHA
+
 # Build the Vite frontend (outputs to dist/)
 RUN npx tsc && npx vite build
 # docker/nginx.conf's error_page points 5xx at /500.html; if the copy ever

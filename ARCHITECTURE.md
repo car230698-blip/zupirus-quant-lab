@@ -43,6 +43,7 @@ Hướng dẫn Docker nằm trong [SELF_HOSTING.md](SELF_HOSTING.md). Node.js si
 - `middleware.ts` và `vercel.json` quản lý các đường dẫn và phản hồi trên bản Vercel. Cấu hình Nginx của ảnh tự triển khai nằm trong `docker/`.
 - Docker Compose cập nhật lịch kinh tế và tỷ giá tham chiếu ECB sau khi Redis REST khởi động. Khi có `FRED_API_KEY`, tác vụ cũng nạp dữ liệu FRED, gồm US10Y và VIX. Tác vụ chạy mỗi 12 giờ và thử lại sau 15 phút nếu gặp lỗi.
 - Vercel không khai báo cron cho bộ cập nhật lịch. Nếu dùng Redis trên cloud, cần kiểm tra lịch chạy và kết quả ghi của bộ cập nhật trên hạ tầng triển khai thực tế.
+- `/build-hash.txt` trả mã commit của bản web khi mã đó được cung cấp lúc build. CI kiểm tra giá trị này trong bản Finance và trong ảnh Docker.
 - Bản phát hành web gồm dashboard, trang nhúng và trang kiểm tra tin. Manifest và tài nguyên của plugin MCP cũ đã được gỡ khỏi bản phát hành.
 
 ## 5. Kiểm thử
