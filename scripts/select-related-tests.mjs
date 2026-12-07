@@ -1,19 +1,11 @@
 #!/usr/bin/env node
-// Selects the data tests a change can affect, for the local edit loop. CI still
-// runs every file (`npm run test:data`, unit-shards), so this only decides what
-// is worth running before a push.
+// Selects tests from the npm run test:data inventory using changes since a Git ref.
 //
-//   npm run test:related                    # run the selected files
-//   npm run test:related -- --list          # print them instead
-//   npm run test:related -- --base <ref>    # compare against another base
+//   npm run test:related -- --list
+//   npm run test:related -- --base <ref>
 //
-// A test is selected when it changed, when its source names a changed path, or
-// when its static, dynamic, template-literal or tsconfig-aliased (`@/…`) imports
-// reach a changed file.
-// Changes to the install, TypeScript config or the runner select every file.
-// The 2026-11-09 audit checked this against two sets of reverted fixes: both
-// times the selection failed exactly the files the full suite failed, in 22-60 s
-// instead of about 350 s.
+// Tests qualify when they change, reference a changed path, or import it
+// directly or transitively. Runner and TypeScript config changes select all.
 import { execFileSync, spawnSync } from 'node:child_process';
 import { existsSync, globSync, readFileSync, statSync } from 'node:fs';
 import { basename, dirname, extname, join, posix, resolve } from 'node:path';
@@ -22,7 +14,7 @@ import { isMainModule } from './lib/main-module.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const SELECT_ALL = /^(package(-lock)?\.json|tsconfig[^/]*\.json|scripts\/run-data-tests\.mjs|scripts\/select-related-tests\.mjs|scripts\/shared\/data-test-durations\.json)$/;
-const TEST_FILE = /\.test\.m?[jt]s$/;
+const TEST_FILE = /\.test\.(?:m?[jt]s|cjs)$/;
 const SOURCE_FILE = /\.(m?[jt]sx?|cjs)$/;
 const IMPORT_SPEC = /(?:\bfrom\s*|\bimport\s*\(\s*|\brequire\s*\(\s*|^\s*import\s+)['"`]([^'"`?$\s]+)/gm;
 const RESOLVE_SUFFIXES = ['', '.ts', '.mts', '.mjs', '.js', '.cjs', '.tsx', '.json', '/index.ts', '/index.mjs', '/index.js'];
@@ -195,9 +187,6 @@ function main(args) {
   }
   console.log(`Related tests: ${selected.length}/${inventory.length} files for ${changed.length} changed path(s) since ${base}`);
   if (!selected.length) return 0;
-  // The preparation `npm run test:data` gets from pretest:data. --list stays read-only.
-  const dates = spawnSync(process.execPath, [join(ROOT, 'scripts/generate-docs-page-dates.mjs')], { cwd: ROOT, stdio: 'inherit' });
-  if (dates.status !== 0) return dates.status ?? 1;
   const result = spawnSync(process.execPath, [join(ROOT, 'scripts/run-data-tests.mjs'), ...runnerArgs, ...selected], { cwd: ROOT, stdio: 'inherit' });
   return result.status ?? 1;
 }
