@@ -65,11 +65,44 @@ jobs:
         with:
           node-version: '24'
 
+      - name: Validate the checked-in Railway configuration
+        run: |
+          node --input-type=module - <<'JS'
+          import { readFileSync } from 'node:fs';
+          import { managedRailwayServices } from './scripts/audit-railway-watch-paths.mjs';
+          import { readExpectedRepositoryFleet } from './scripts/railway-cli.mjs';
+
+          const registry = JSON.parse(readFileSync('scripts/railway-services.json', 'utf8'));
+          managedRailwayServices(registry);
+          readExpectedRepositoryFleet();
+          console.log('Validated the checked-in Railway registry and expected fleet.');
+          JS
+
+      - id: railway-prerequisites
+        name: Check whether live Railway sync is configured
+        env:
+          RAILWAY_PROJECT_ID: ${{ vars.RAILWAY_PROJECT_ID }}
+          RAILWAY_APPLY_TOKEN: ${{ secrets.RAILWAY_RECONCILE_DEPLOY_TOKEN_V2 }}
+          RAILWAY_VIEWER_TOKEN: ${{ secrets.RAILWAY_PRODUCTION_VIEWER_API_TOKEN }}
+        run: |
+          if [[ -z "${RAILWAY_PROJECT_ID//[[:space:]]/}" && -z "${RAILWAY_APPLY_TOKEN//[[:space:]]/}" && -z "${RAILWAY_VIEWER_TOKEN//[[:space:]]/}" && "$GITHUB_EVENT_NAME" = push ]]; then
+            echo "::notice::Checked local registry only. A Railway project and both credentials are required to sync live configuration."
+            echo "Live Railway sync skipped because this repository has no Railway project or credentials configured." >> "$GITHUB_STEP_SUMMARY"
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+          elif [[ -z "${RAILWAY_PROJECT_ID//[[:space:]]/}" || -z "${RAILWAY_APPLY_TOKEN//[[:space:]]/}" || -z "${RAILWAY_VIEWER_TOKEN//[[:space:]]/}" ]]; then
+            echo "::error::Configure RAILWAY_PROJECT_ID, RAILWAY_RECONCILE_DEPLOY_TOKEN_V2 and RAILWAY_PRODUCTION_VIEWER_API_TOKEN before syncing Railway."
+            exit 1
+          else
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          fi
+
       - id: install-railway
         name: Install pinned Railway CLI
+        if: steps.railway-prerequisites.outputs.ready == 'true'
         run: node scripts/install-railway-cli.mjs
 
       - name: Reconcile registry-managed Railway configuration
+        if: steps.railway-prerequisites.outputs.ready == 'true'
         env:
           RAILWAY_TOKEN: ${{ secrets.RAILWAY_RECONCILE_DEPLOY_TOKEN_V2 }}
           RAILWAY_PROJECT_ID: ${{ vars.RAILWAY_PROJECT_ID }}
@@ -82,6 +115,7 @@ jobs:
           && steps.checkout.outcome == 'success'
           && steps.resolve-current-main.outcome == 'success'
           && steps.setup-node.outcome == 'success'
+          && steps.railway-prerequisites.outputs.ready == 'true'
           && steps.install-railway.outcome == 'success'
         run: echo "RAILWAY_CONFIG_AUDIT_JOB_STARTED_AT_MS=$(date +%s%3N)" >> "$GITHUB_ENV"
 
@@ -91,6 +125,7 @@ jobs:
           && steps.checkout.outcome == 'success'
           && steps.resolve-current-main.outcome == 'success'
           && steps.setup-node.outcome == 'success'
+          && steps.railway-prerequisites.outputs.ready == 'true'
           && steps.install-railway.outcome == 'success'
           && steps.start-viewer-budget.outcome == 'success'
         env:

@@ -15,7 +15,6 @@
       "data/oref-threat-translations-he-en.json",
       "data/telegram-channels.json",
       "data/x-accounts.json",
-      "scripts/_climate-news-helpers.mjs",
       "scripts/_country-resolver.mjs",
       "scripts/_country-stock-index.mjs",
       "scripts/_html-entities.mjs",
@@ -1491,7 +1490,6 @@
     "service": "seed-bundle-relay-backup",
     "watchPatterns": [
       "scripts/_bundle-runner.mjs",
-      "scripts/_climate-news-helpers.mjs",
       "scripts/_env-file.mjs",
       "scripts/_global-tender-feeds.mjs",
       "scripts/_global-tender-receipts.mjs",
