@@ -63,6 +63,7 @@ jobs:
           lint:premium-fetch
           lint:safe-local-storage
           lint:api-contract
+          sources:check
           lint:boundaries
           sync:live-video-channels:check
           security:vite-env-secrets

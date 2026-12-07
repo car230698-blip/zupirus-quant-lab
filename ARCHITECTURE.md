@@ -15,6 +15,7 @@ flowchart LR
 ```
 
 - Tác vụ nền thu thập và ghi dữ liệu vào Redis. API của dashboard đọc dữ liệu theo yêu cầu.
+- [Danh mục nguồn dữ liệu](shared/source-attribution-manifest.json) ghi nhà cung cấp, ghi công và vị trí tham chiếu trong mã. `npm run sources:check` so sánh danh mục với mã hiện tại. Khi một nguồn đã bỏ được xác minh, dùng `npm run sources:generate -- --retire HOST` để cập nhật danh mục và giữ ghi công lịch sử.
 - `GET /api/market-pulse` cung cấp bảng giá và lịch kinh tế. Từng báo giá có nguồn và thời điểm quan sát khi nguồn cung cấp. Trạng thái lịch riêng giúp phân biệt lỗi nguồn với một lịch đã tải nhưng trống.
 - `POST /api/zupirus-ai-chat` ghép câu hỏi với dữ liệu thị trường mà máy chủ đọc được. Máy chủ giữ khóa nhà cung cấp và trả về trạng thái của dữ liệu đi kèm.
 
@@ -54,6 +55,7 @@ Hướng dẫn Docker nằm trong [SELF_HOSTING.md](SELF_HOSTING.md). Node.js si
 | `npm run test:sidecar` | API, sidecar Docker và relay |
 | `npm run test:e2e:finance` | Dashboard trong Chromium với dữ liệu giả lập |
 | `npm run lint:md` | Tài liệu Markdown |
+| `npm run sources:check` | Danh mục nguồn dữ liệu khớp với mã nguồn |
 
 ## 6. CI/CD
 
@@ -61,7 +63,7 @@ Hướng dẫn Docker nằm trong [SELF_HOSTING.md](SELF_HOSTING.md). Node.js si
 |---|---|
 | `finance-web.yml` | Typecheck, kiểm thử API trọng điểm, build Finance và Playwright |
 | `test.yml` | Unit, sidecar, relay, consumer prices và bundle handler Docker |
-| `lint-code.yml`, `typecheck.yml`, `security-audit.yml` | Lint, hợp đồng, kiểu dữ liệu và kiểm tra phụ thuộc |
+| `lint-code.yml`, `typecheck.yml`, `security-audit.yml` | Lint, hợp đồng, kiểu dữ liệu, danh mục nguồn và kiểm tra phụ thuộc |
 | `deploy-gate.yml` | Tổng hợp các kiểm tra bắt buộc theo commit |
 | `docker-publish-self-hosted.yml` | Build các ảnh Docker và thử các đường dẫn web trong container |
 | `open-data-chokepoints.yml` | Tạo và lưu bản chụp trạng thái các eo biển |

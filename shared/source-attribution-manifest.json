@@ -17,9 +17,6 @@
           "path": "scripts/profile-news-hybrid-clustering-7782-dashboard.mjs"
         },
         {
-          "path": "src/services/desktop-sign-in-page.ts"
-        },
-        {
           "path": "src/services/runtime.ts"
         }
       ]
@@ -363,18 +360,10 @@
       "host": "aerotime.aero",
       "provider": "aerotime.aero",
       "kind": "structured",
-      "observed": true,
+      "observed": false,
       "license": "Provider terms for this upstream API/dataset; verify before redistribution",
       "attribution": "Credit aerotime.aero and link to the original upstream API/dataset.",
-      "status": "terms-review",
-      "references": [
-        {
-          "path": "scripts/seed-aviation.mjs"
-        },
-        {
-          "path": "server/worldmonitor/aviation/v1/list-aviation-news.ts"
-        }
-      ]
+      "status": "excluded"
     },
     {
       "host": "agenciabrasil.ebc.com.br",
@@ -394,15 +383,10 @@
       "host": "agentskills.io",
       "provider": "agentskills.io",
       "kind": "structured",
-      "observed": true,
+      "observed": false,
       "license": "Provider terms for this upstream API/dataset; verify before redistribution",
       "attribution": "Credit agentskills.io and link to the original upstream API/dataset.",
-      "status": "terms-review",
-      "references": [
-        {
-          "path": "api/skills/fetch-agentskills.ts"
-        }
-      ]
+      "status": "excluded"
     },
     {
       "host": "agriculture.ld.admin.ch",
@@ -467,18 +451,10 @@
       "host": "airlinegeeks.com",
       "provider": "airlinegeeks.com",
       "kind": "structured",
-      "observed": true,
+      "observed": false,
       "license": "Provider terms for this upstream API/dataset; verify before redistribution",
       "attribution": "Credit airlinegeeks.com and link to the original upstream API/dataset.",
-      "status": "terms-review",
-      "references": [
-        {
-          "path": "scripts/seed-aviation.mjs"
-        },
-        {
-          "path": "server/worldmonitor/aviation/v1/list-aviation-news.ts"
-        }
-      ]
+      "status": "excluded"
     },
     {
       "host": "akipress.com",
@@ -778,15 +754,10 @@
       "host": "api-nms.aim.faa.gov",
       "provider": "api-nms.aim.faa.gov",
       "kind": "structured",
-      "observed": true,
+      "observed": false,
       "license": "Provider terms for this upstream API/dataset; verify before redistribution",
       "attribution": "Credit api-nms.aim.faa.gov and link to the original upstream API/dataset.",
-      "status": "terms-review",
-      "references": [
-        {
-          "path": "scripts/seed-notam-nms.mjs"
-        }
-      ]
+      "status": "excluded"
     },
     {
       "host": "api.abuseipdb.com",
@@ -799,9 +770,6 @@
       "references": [
         {
           "path": "scripts/ais-relay.cjs"
-        },
-        {
-          "path": "scripts/seed-cyber-threats.mjs"
         }
       ]
     },
@@ -818,12 +786,6 @@
           "path": "scripts/ais-relay.cjs"
         },
         {
-          "path": "scripts/seed-military-flights.mjs"
-        },
-        {
-          "path": "server/worldmonitor/aviation/v1/list-aircraft-emergencies.ts"
-        },
-        {
           "path": "src/components/MapPopup.ts"
         }
       ]
@@ -837,9 +799,6 @@
       "attribution": "airplanes.live; link to https://airplanes.live/api-guide/ and comply with its non-commercial restriction.",
       "status": "terms-review",
       "references": [
-        {
-          "path": "scripts/seed-military-flights.mjs"
-        },
         {
           "path": "src/components/MapPopup.ts"
         }
@@ -884,9 +843,6 @@
       "references": [
         {
           "path": "scripts/ais-relay.cjs"
-        },
-        {
-          "path": "scripts/seed-aviation.mjs"
         }
       ]
     },
@@ -963,9 +919,6 @@
           "path": "api/_desktop-auth.ts"
         },
         {
-          "path": "api/user/passkey-offer.ts"
-        },
-        {
           "path": "server/auth-session.ts"
         }
       ]
@@ -987,9 +940,6 @@
         },
         {
           "path": "scripts/cloudflare-cache-rule.mjs"
-        },
-        {
-          "path": "scripts/seed-internet-outages.mjs"
         },
         {
           "path": "scripts/seed-military-bases.mjs"
@@ -1387,15 +1337,10 @@
       "host": "api.openaq.org",
       "provider": "OpenAQ",
       "kind": "structured",
-      "observed": true,
+      "observed": false,
       "license": "CC BY 4.0 (dataset/API terms may vary by measurement source)",
       "attribution": "OpenAQ, https://openaq.org/.",
-      "status": "reviewed",
-      "references": [
-        {
-          "path": "scripts/seed-health-air-quality.mjs"
-        }
-      ]
+      "status": "excluded"
     },
     {
       "host": "api.opensanctions.org",
@@ -1461,32 +1406,19 @@
       "host": "api.reliefweb.int",
       "provider": "ReliefWeb (UN OCHA)",
       "kind": "structured",
-      "observed": true,
+      "observed": false,
       "license": "UN OCHA/ReliefWeb terms",
       "attribution": "ReliefWeb, United Nations Office for the Coordination of Humanitarian Affairs (OCHA).",
-      "status": "terms-review",
-      "references": [
-        {
-          "path": "scripts/seed-climate-disasters.mjs"
-        }
-      ]
+      "status": "excluded"
     },
     {
       "host": "api.resend.com",
       "provider": "Resend email service",
       "kind": "structured",
-      "observed": true,
+      "observed": false,
       "license": "Excluded: transactional email/control-plane service",
       "attribution": "Excluded from the provider count: transactional email delivery.",
-      "status": "excluded",
-      "references": [
-        {
-          "path": "server/worldmonitor/leads/v1/register-interest.ts"
-        },
-        {
-          "path": "server/worldmonitor/leads/v1/submit-contact.ts"
-        }
-      ]
+      "status": "excluded"
     },
     {
       "host": "api.riksbank.se",
@@ -1506,15 +1438,10 @@
       "host": "api.safecast.org",
       "provider": "Safecast",
       "kind": "structured",
-      "observed": true,
+      "observed": false,
       "license": "Safecast data/API terms; verify dataset license by endpoint",
       "attribution": "Safecast; link to the measurement/API response.",
-      "status": "terms-review",
-      "references": [
-        {
-          "path": "scripts/seed-radiation-watch.mjs"
-        }
-      ]
+      "status": "excluded"
     },
     {
       "host": "api.sam.gov",
@@ -1661,15 +1588,10 @@
       "host": "api.travelpayouts.com",
       "provider": "Travelpayouts flight-price data",
       "kind": "structured",
-      "observed": true,
+      "observed": false,
       "license": "Travelpayouts API terms; commercial use and redistribution require review",
       "attribution": "Travelpayouts; link to the returned flight-price response.",
-      "status": "terms-review",
-      "references": [
-        {
-          "path": "server/worldmonitor/aviation/v1/_providers/travelpayouts_data.ts"
-        }
-      ]
+      "status": "excluded"
     },
     {
       "host": "api.typesafe.ai",
@@ -1703,15 +1625,10 @@
       "host": "api.unhcr.org",
       "provider": "api.unhcr.org",
       "kind": "structured",
-      "observed": true,
+      "observed": false,
       "license": "Provider terms for this upstream API/dataset; verify before redistribution",
       "attribution": "Credit api.unhcr.org and link to the original upstream API/dataset.",
-      "status": "terms-review",
-      "references": [
-        {
-          "path": "scripts/seed-displacement-summary.mjs"
-        }
-      ]
+      "status": "excluded"
     },
     {
       "host": "api.usaspending.gov",
@@ -1748,15 +1665,10 @@
       "host": "api.waqi.info",
       "provider": "World Air Quality Index (WAQI)",
       "kind": "structured",
-      "observed": true,
+      "observed": false,
       "license": "WAQI API terms; attribution required",
       "attribution": "World Air Quality Index (WAQI); link to the station/API response.",
-      "status": "terms-review",
-      "references": [
-        {
-          "path": "scripts/seed-health-air-quality.mjs"
-        }
-      ]
+      "status": "excluded"
     },
     {
       "host": "api.weather.gc.ca",
@@ -1793,24 +1705,10 @@
       "host": "api.windy.com",
       "provider": "api.windy.com",
       "kind": "structured",
-      "observed": true,
+      "observed": false,
       "license": "Provider terms for this upstream API/dataset; verify before redistribution",
       "attribution": "Credit api.windy.com and link to the original upstream API/dataset.",
-      "status": "terms-review",
-      "references": [
-        {
-          "path": "api/mcp/registry/webcam-tools.ts"
-        },
-        {
-          "path": "api/mcp/skill-extension/generated.ts"
-        },
-        {
-          "path": "scripts/seed-webcams.mjs"
-        },
-        {
-          "path": "server/worldmonitor/webcam/v1/get-webcam-image.ts"
-        }
-      ]
+      "status": "excluded"
     },
     {
       "host": "api.worldbank.org",
@@ -1887,18 +1785,6 @@
       "status": "excluded",
       "references": [
         {
-          "path": "api/a2a.ts"
-        },
-        {
-          "path": "api/internal/mcp-grant-mint.ts"
-        },
-        {
-          "path": "api/mcp/downstream.ts"
-        },
-        {
-          "path": "api/mcp/skill-extension/generated.ts"
-        },
-        {
           "path": "scripts/_widget-data-policy.cjs"
         },
         {
@@ -1948,12 +1834,6 @@
         },
         {
           "path": "shared/news-catalog.json"
-        },
-        {
-          "path": "src/app/desktop-updater.ts"
-        },
-        {
-          "path": "src/mcp-grant-main.ts"
         },
         {
           "path": "src/services/runtime.ts"
@@ -2025,6 +1905,26 @@
       "references": [
         {
           "path": "shared/news-catalog.json"
+        }
+      ]
+    },
+    {
+      "host": "app.zupirus.com",
+      "provider": "app.zupirus.com",
+      "kind": "structured",
+      "observed": true,
+      "license": "Excluded: first-party, control-plane, UI, or rendering transport",
+      "attribution": "Excluded from the external-provider count: not an ingested upstream dataset.",
+      "status": "excluded",
+      "references": [
+        {
+          "path": "api/zupirus-ai-chat.js"
+        },
+        {
+          "path": "src/app/panel-layout.ts"
+        },
+        {
+          "path": "src/config/variant-meta.ts"
         }
       ]
     },
@@ -2316,15 +2216,10 @@
       "host": "auth.opensky-network.org",
       "provider": "opensky-network.org",
       "kind": "structured",
-      "observed": true,
+      "observed": false,
       "license": "Provider terms for this upstream API/dataset; verify before redistribution",
       "attribution": "Credit auth.opensky-network.org and link to the original upstream API/dataset.",
-      "status": "terms-review",
-      "references": [
-        {
-          "path": "scripts/seed-military-flights.mjs"
-        }
-      ]
+      "status": "excluded"
     },
     {
       "host": "av.alarabiya.net",
@@ -3059,9 +2954,6 @@
       "references": [
         {
           "path": "scripts/ais-relay.cjs"
-        },
-        {
-          "path": "server/_shared/brief-carousel-render.ts"
         }
       ]
     },
@@ -3109,15 +3001,10 @@
       "host": "challenges.cloudflare.com",
       "provider": "challenges.cloudflare.com",
       "kind": "structured",
-      "observed": true,
+      "observed": false,
       "license": "Excluded: first-party, control-plane, UI, or rendering transport",
       "attribution": "Excluded from the external-provider count: not an ingested upstream dataset.",
-      "status": "excluded",
-      "references": [
-        {
-          "path": "server/_shared/turnstile.ts"
-        }
-      ]
+      "status": "excluded"
     },
     {
       "host": "changelog.com",
@@ -3255,15 +3142,10 @@
       "host": "climate.copernicus.eu",
       "provider": "climate.copernicus.eu",
       "kind": "structured",
-      "observed": true,
+      "observed": false,
       "license": "Provider terms for this upstream API/dataset; verify before redistribution",
       "attribution": "Credit climate.copernicus.eu and link to the original upstream API/dataset.",
-      "status": "terms-review",
-      "references": [
-        {
-          "path": "scripts/seed-climate-news.mjs"
-        }
-      ]
+      "status": "excluded"
     },
     {
       "host": "cloudflare-dns.com",
@@ -3276,12 +3158,6 @@
       "references": [
         {
           "path": "api/_notification-webhook-ssrf.ts"
-        },
-        {
-          "path": "api/mcp-proxy.ts"
-        },
-        {
-          "path": "server/_shared/email-validation.ts"
         },
         {
           "path": "server/worldmonitor/shipping/v2/webhook-shared.ts"
@@ -3637,9 +3513,6 @@
           "path": "scripts/build-open-data-chokepoints.mjs"
         },
         {
-          "path": "server/worldmonitor/displacement/v1/cross-border-data.ts"
-        },
-        {
           "path": "src/components/UkmtoIncidentsPanel.ts"
         }
       ]
@@ -3784,9 +3657,6 @@
       "references": [
         {
           "path": "scripts/ais-relay.cjs"
-        },
-        {
-          "path": "scripts/seed-military-flights.mjs"
         },
         {
           "path": "server/worldmonitor/military/v1/_wingbits-aircraft-details.ts"
@@ -4051,9 +3921,6 @@
           "path": "scripts/benchmark-resilience-external.mjs"
         },
         {
-          "path": "scripts/seed-idmc-idu-displacement.mjs"
-        },
-        {
           "path": "scripts/seed-resilience-static.mjs"
         }
       ]
@@ -4196,9 +4063,6 @@
       "references": [
         {
           "path": "scripts/seed-cross-border-arrivals.mjs"
-        },
-        {
-          "path": "server/worldmonitor/displacement/v1/cross-border-data.ts"
         }
       ]
     },
@@ -4286,9 +4150,6 @@
       "references": [
         {
           "path": "scripts/ais-relay.cjs"
-        },
-        {
-          "path": "scripts/seed-aviation.mjs"
         }
       ]
     },
@@ -4483,9 +4344,6 @@
         },
         {
           "path": "scripts/seed-research.mjs"
-        },
-        {
-          "path": "server/worldmonitor/research/v1/list-tech-events.ts"
         }
       ]
     },
@@ -4612,12 +4470,6 @@
       "references": [
         {
           "path": "api/channel-oauth-bind.ts"
-        },
-        {
-          "path": "api/discord/oauth/callback.ts"
-        },
-        {
-          "path": "api/discord/oauth/start.ts"
         }
       ]
     },
@@ -4741,15 +4593,10 @@
       "host": "dtmapi.iom.int",
       "provider": "dtmapi.iom.int",
       "kind": "structured",
-      "observed": true,
+      "observed": false,
       "license": "Provider terms for this upstream API/dataset; verify before redistribution",
       "attribution": "Credit dtmapi.iom.int and link to the original upstream API/dataset.",
-      "status": "terms-review",
-      "references": [
-        {
-          "path": "scripts/seed-dtm-displacement.mjs"
-        }
-      ]
+      "status": "excluded"
     },
     {
       "host": "dw.com",
@@ -4832,9 +4679,6 @@
       "references": [
         {
           "path": "scripts/generate-orbital-mission-coverage.mjs"
-        },
-        {
-          "path": "server/worldmonitor/imagery/v1/search-imagery.ts"
         }
       ]
     },
@@ -4842,32 +4686,19 @@
       "host": "earthobservatory.nasa.gov",
       "provider": "earthobservatory.nasa.gov",
       "kind": "structured",
-      "observed": true,
+      "observed": false,
       "license": "Provider terms for this upstream API/dataset; verify before redistribution",
       "attribution": "Credit earthobservatory.nasa.gov and link to the original upstream API/dataset.",
-      "status": "terms-review",
-      "references": [
-        {
-          "path": "scripts/seed-climate-news.mjs"
-        }
-      ]
+      "status": "excluded"
     },
     {
       "host": "earthquake.usgs.gov",
       "provider": "earthquake.usgs.gov",
       "kind": "structured",
-      "observed": true,
+      "observed": false,
       "license": "Provider terms for this upstream API/dataset; verify before redistribution",
       "attribution": "Credit earthquake.usgs.gov and link to the original upstream API/dataset.",
-      "status": "terms-review",
-      "references": [
-        {
-          "path": "api/mcp/skill-extension/generated.ts"
-        },
-        {
-          "path": "scripts/seed-earthquakes.mjs"
-        }
-      ]
+      "status": "excluded"
     },
     {
       "host": "ec.europa.eu",
@@ -5426,15 +5257,10 @@
       "host": "eonet.gsfc.nasa.gov",
       "provider": "eonet.gsfc.nasa.gov",
       "kind": "structured",
-      "observed": true,
+      "observed": false,
       "license": "Provider terms for this upstream API/dataset; verify before redistribution",
       "attribution": "Credit eonet.gsfc.nasa.gov and link to the original upstream API/dataset.",
-      "status": "terms-review",
-      "references": [
-        {
-          "path": "scripts/seed-natural-events.mjs"
-        }
-      ]
+      "status": "excluded"
     },
     {
       "host": "epads.gov.pk",
@@ -6077,15 +5903,10 @@
       "host": "feodotracker.abuse.ch",
       "provider": "feodotracker.abuse.ch",
       "kind": "structured",
-      "observed": true,
+      "observed": false,
       "license": "Provider terms for this upstream API/dataset; verify before redistribution",
       "attribution": "Credit feodotracker.abuse.ch and link to the original upstream API/dataset.",
-      "status": "terms-review",
-      "references": [
-        {
-          "path": "scripts/seed-cyber-threats.mjs"
-        }
-      ]
+      "status": "excluded"
     },
     {
       "host": "fijisun.com.fj",
@@ -6126,12 +5947,6 @@
       "references": [
         {
           "path": "scripts/lib/discovery-drops.mjs"
-        },
-        {
-          "path": "src/app/panel-layout.ts"
-        },
-        {
-          "path": "src/config/variant-meta.ts"
         }
       ]
     },
@@ -6253,15 +6068,10 @@
       "host": "fonts.googleapis.com",
       "provider": "fonts.googleapis.com",
       "kind": "structured",
-      "observed": true,
+      "observed": false,
       "license": "Excluded: first-party, control-plane, UI, or rendering transport",
       "attribution": "Excluded from the external-provider count: not an ingested upstream dataset.",
-      "status": "excluded",
-      "references": [
-        {
-          "path": "server/_shared/brief-carousel-render.ts"
-        }
-      ]
+      "status": "excluded"
     },
     {
       "host": "foreignpolicy.com",
@@ -6351,15 +6161,10 @@
       "host": "freeipapi.com",
       "provider": "freeipapi.com",
       "kind": "structured",
-      "observed": true,
+      "observed": false,
       "license": "Provider terms for this upstream API/dataset; verify before redistribution",
       "attribution": "Credit freeipapi.com and link to the original upstream API/dataset.",
-      "status": "terms-review",
-      "references": [
-        {
-          "path": "scripts/seed-cyber-threats.mjs"
-        }
-      ]
+      "status": "excluded"
     },
     {
       "host": "frontpageafricaonline.com",
@@ -6536,6 +6341,20 @@
       ]
     },
     {
+      "host": "generativelanguage.googleapis.com",
+      "provider": "generativelanguage.googleapis.com",
+      "kind": "structured",
+      "observed": true,
+      "license": "Excluded: first-party, control-plane, UI, or rendering transport",
+      "attribution": "Excluded from the external-provider count: not an ingested upstream dataset.",
+      "status": "excluded",
+      "references": [
+        {
+          "path": "api/zupirus-ai-chat.js"
+        }
+      ]
+    },
+    {
       "host": "geo.tv",
       "provider": "geo.tv",
       "kind": "feed",
@@ -6676,16 +6495,10 @@
           "path": "server/_shared/agent-feedback.ts"
         },
         {
-          "path": "src/app/desktop-updater.ts"
-        },
-        {
           "path": "src/services/analytics.ts"
         },
         {
           "path": "src/services/github-star-prompt-state.ts"
-        },
-        {
-          "path": "src/services/preferences-content.ts"
         }
       ]
     },
@@ -6703,9 +6516,6 @@
         },
         {
           "path": "src/components/PipelineStatusPanel.ts"
-        },
-        {
-          "path": "src/components/StorageFacilityMapPanel.ts"
         }
       ]
     },
@@ -6741,15 +6551,10 @@
       "host": "gml.noaa.gov",
       "provider": "gml.noaa.gov",
       "kind": "structured",
-      "observed": true,
+      "observed": false,
       "license": "Provider terms for this upstream API/dataset; verify before redistribution",
       "attribution": "Credit gml.noaa.gov and link to the original upstream API/dataset.",
-      "status": "terms-review",
-      "references": [
-        {
-          "path": "scripts/seed-co2-monitoring.mjs"
-        }
-      ]
+      "status": "excluded"
     },
     {
       "host": "gogo.mn",
@@ -6896,15 +6701,10 @@
       "host": "gtfsrt.ttc.ca",
       "provider": "Toronto Transit Commission (TTC) GTFS-RT",
       "kind": "structured",
-      "observed": true,
+      "observed": false,
       "license": "CKAN package_show for ttc-gtfs-realtime-gtfs-rt: license_id=notspecified, isopen=false (https://ckan0.cf.opendata.inter.prod-toronto.ca/api/3/action/package_show?id=ttc-gtfs-realtime-gtfs-rt). Portal dataset page chrome links OGL-Toronto but is not data-bound to this dataset.",
       "attribution": "Toronto Transit Commission GTFS-RT service alerts. https://gtfsrt.ttc.ca and https://open.toronto.ca/dataset/ttc-gtfs-realtime-gtfs-rt/. Portal HTML cites OGL-Toronto; CKAN does not.",
-      "status": "terms-review",
-      "references": [
-        {
-          "path": "scripts/seed-ttc-alerts.mjs"
-        }
-      ]
+      "status": "excluded"
     },
     {
       "host": "guardian.co.tt",
@@ -7241,9 +7041,6 @@
       "status": "reviewed",
       "references": [
         {
-          "path": "api/mcp/skill-extension/generated.ts"
-        },
-        {
           "path": "scripts/seed-supply-chain-trade.mjs"
         },
         {
@@ -7370,15 +7167,10 @@
       "host": "identity.dataspace.copernicus.eu",
       "provider": "identity.dataspace.copernicus.eu",
       "kind": "structured",
-      "observed": true,
+      "observed": false,
       "license": "Copernicus Sentinel data policy: free, full and open access, including commercial use and redistribution, with the Copernicus credit",
       "attribution": "Contains modified Copernicus Sentinel data [year]",
-      "status": "reviewed",
-      "references": [
-        {
-          "path": "scripts/seed-no2-activity.mjs"
-        }
-      ]
+      "status": "excluded"
     },
     {
       "host": "iea.org",
@@ -7612,15 +7404,10 @@
       "host": "ipinfo.io",
       "provider": "ipinfo.io",
       "kind": "structured",
-      "observed": true,
+      "observed": false,
       "license": "Provider terms for this upstream API/dataset; verify before redistribution",
       "attribution": "Credit ipinfo.io and link to the original upstream API/dataset.",
-      "status": "terms-review",
-      "references": [
-        {
-          "path": "scripts/seed-cyber-threats.mjs"
-        }
-      ]
+      "status": "excluded"
     },
     {
       "host": "ir.lv",
@@ -7850,15 +7637,10 @@
       "host": "jmespath.org",
       "provider": "jmespath.org",
       "kind": "structured",
-      "observed": true,
+      "observed": false,
       "license": "Excluded: first-party, control-plane, UI, or rendering transport",
       "attribution": "Excluded from the external-provider count: not an ingested upstream dataset.",
-      "status": "excluded",
-      "references": [
-        {
-          "path": "api/mcp/constants.ts"
-        }
-      ]
+      "status": "excluded"
     },
     {
       "host": "jordantimes.com",
@@ -8771,9 +8553,6 @@
       "status": "excluded",
       "references": [
         {
-          "path": "api/product-catalog.js"
-        },
-        {
           "path": "scripts/ais-relay.cjs"
         }
       ]
@@ -8886,9 +8665,6 @@
       "references": [
         {
           "path": "scripts/ais-relay.cjs"
-        },
-        {
-          "path": "server/worldmonitor/research/v1/list-tech-events.ts"
         },
         {
           "path": "src/config/desktop-runtime.ts"
@@ -9112,15 +8888,10 @@
       "host": "mapservices.weather.noaa.gov",
       "provider": "mapservices.weather.noaa.gov",
       "kind": "structured",
-      "observed": true,
+      "observed": false,
       "license": "Provider terms for this upstream API/dataset; verify before redistribution",
       "attribution": "Credit mapservices.weather.noaa.gov and link to the original upstream API/dataset.",
-      "status": "terms-review",
-      "references": [
-        {
-          "path": "scripts/seed-natural-events.mjs"
-        }
-      ]
+      "status": "excluded"
     },
     {
       "host": "marketwatch.com",
@@ -9782,15 +9553,10 @@
       "host": "nasstatus.faa.gov",
       "provider": "nasstatus.faa.gov",
       "kind": "structured",
-      "observed": true,
+      "observed": false,
       "license": "Provider terms for this upstream API/dataset; verify before redistribution",
       "attribution": "Credit nasstatus.faa.gov and link to the original upstream API/dataset.",
-      "status": "terms-review",
-      "references": [
-        {
-          "path": "scripts/seed-aviation.mjs"
-        }
-      ]
+      "status": "excluded"
     },
     {
       "host": "nation.africa",
@@ -10256,15 +10022,10 @@
       "host": "noaadata.apps.nsidc.org",
       "provider": "NSIDC",
       "kind": "structured",
-      "observed": true,
+      "observed": false,
       "license": "U.S. government/public dataset terms; collection-specific license applies",
       "attribution": "National Snow and Ice Data Center (NSIDC); link to the dataset.",
-      "status": "terms-review",
-      "references": [
-        {
-          "path": "scripts/seed-climate-ocean-ice.mjs"
-        }
-      ]
+      "status": "excluded"
     },
     {
       "host": "nominatim.openstreetmap.org",
@@ -10365,9 +10126,6 @@
       "attribution": "National Snow and Ice Data Center (NSIDC); link to the dataset.",
       "status": "terms-review",
       "references": [
-        {
-          "path": "scripts/seed-reservoir-levels.mjs"
-        },
         {
           "path": "src/components/reservoir-levels-view.ts"
         }
@@ -10590,18 +10348,10 @@
       "host": "onemileatatime.com",
       "provider": "onemileatatime.com",
       "kind": "structured",
-      "observed": true,
+      "observed": false,
       "license": "Provider terms for this upstream API/dataset; verify before redistribution",
       "attribution": "Credit onemileatatime.com and link to the original upstream API/dataset.",
-      "status": "terms-review",
-      "references": [
-        {
-          "path": "scripts/seed-aviation.mjs"
-        },
-        {
-          "path": "server/worldmonitor/aviation/v1/list-aviation-news.ts"
-        }
-      ]
+      "status": "excluded"
     },
     {
       "host": "opais.co.mz",
@@ -10692,9 +10442,6 @@
       "status": "terms-review",
       "references": [
         {
-          "path": "scripts/seed-military-flights.mjs"
-        },
-        {
           "path": "src/components/MapPopup.ts"
         }
       ]
@@ -10752,9 +10499,6 @@
           "path": "scripts/ais-relay.cjs"
         },
         {
-          "path": "scripts/seed-military-flights.mjs"
-        },
-        {
           "path": "server/worldmonitor/military/v1/list-military-flights.ts"
         },
         {
@@ -10808,15 +10552,10 @@
       "host": "otx.alienvault.com",
       "provider": "otx.alienvault.com",
       "kind": "structured",
-      "observed": true,
+      "observed": false,
       "license": "Provider terms for this upstream API/dataset; verify before redistribution",
       "attribution": "Credit otx.alienvault.com and link to the original upstream API/dataset.",
-      "status": "terms-review",
-      "references": [
-        {
-          "path": "scripts/seed-cyber-threats.mjs"
-        }
-      ]
+      "status": "excluded"
     },
     {
       "host": "ourworldindata.org",
@@ -11000,15 +10739,10 @@
       "host": "phys.org",
       "provider": "phys.org",
       "kind": "structured",
-      "observed": true,
+      "observed": false,
       "license": "Provider terms for this upstream API/dataset; verify before redistribution",
       "attribution": "Credit phys.org and link to the original upstream API/dataset.",
-      "status": "terms-review",
-      "references": [
-        {
-          "path": "scripts/seed-climate-news.mjs"
-        }
-      ]
+      "status": "excluded"
     },
     {
       "host": "pitchbook.com",
@@ -11077,9 +10811,6 @@
           "path": "scripts/replay-orbital-change.mjs"
         },
         {
-          "path": "scripts/seed-orbital-water-extent.mjs"
-        },
-        {
           "path": "src/services/orbital/archive-stac.ts"
         },
         {
@@ -11138,9 +10869,6 @@
       "attribution": "Credit polymarket.com and link to the original upstream API/dataset.",
       "status": "terms-review",
       "references": [
-        {
-          "path": "api/mcp/skill-extension/generated.ts"
-        },
         {
           "path": "scripts/_bet-templates-markets.mjs"
         },
@@ -11588,15 +11316,10 @@
       "host": "radnet.epa.gov",
       "provider": "EPA RadNet",
       "kind": "structured",
-      "observed": true,
+      "observed": false,
       "license": "U.S. government public data; EPA terms apply",
       "attribution": "U.S. Environmental Protection Agency (EPA) RadNet.",
-      "status": "reviewed",
-      "references": [
-        {
-          "path": "scripts/seed-radiation-watch.mjs"
-        }
-      ]
+      "status": "excluded"
     },
     {
       "host": "railway.instatus.com",
@@ -11658,12 +11381,6 @@
         },
         {
           "path": "scripts/generate-oref-locations.mjs"
-        },
-        {
-          "path": "scripts/seed-cyber-threats.mjs"
-        },
-        {
-          "path": "scripts/seed-disease-outbreaks.mjs"
         },
         {
           "path": "scripts/seed-fuel-prices.mjs"
@@ -11750,15 +11467,10 @@
       "host": "reliefweb.int",
       "provider": "reliefweb.int",
       "kind": "structured",
-      "observed": true,
+      "observed": false,
       "license": "Provider terms for this upstream API/dataset; verify before redistribution",
       "attribution": "Credit reliefweb.int and link to the original upstream API/dataset.",
-      "status": "terms-review",
-      "references": [
-        {
-          "path": "scripts/_climate-news-helpers.mjs"
-        }
-      ]
+      "status": "excluded"
     },
     {
       "host": "renaissancecapital.com",
@@ -12399,9 +12111,6 @@
       "status": "terms-review",
       "references": [
         {
-          "path": "api/ask.ts"
-        },
-        {
           "path": "scripts/build-accuracy-page.mjs"
         },
         {
@@ -12459,15 +12168,10 @@
       "host": "sealevel.nasa.gov",
       "provider": "sealevel.nasa.gov",
       "kind": "structured",
-      "observed": true,
+      "observed": false,
       "license": "Provider terms for this upstream API/dataset; verify before redistribution",
       "attribution": "Credit sealevel.nasa.gov and link to the original upstream API/dataset.",
-      "status": "terms-review",
-      "references": [
-        {
-          "path": "scripts/seed-climate-ocean-ice.mjs"
-        }
-      ]
+      "status": "excluded"
     },
     {
       "host": "search.parallel.ai",
@@ -12775,15 +12479,10 @@
       "host": "sh.dataspace.copernicus.eu",
       "provider": "sh.dataspace.copernicus.eu",
       "kind": "structured",
-      "observed": true,
+      "observed": false,
       "license": "Copernicus Sentinel data policy: free, full and open access, including commercial use and redistribution, with the Copernicus credit",
       "attribution": "Contains modified Copernicus Sentinel data [year]",
-      "status": "reviewed",
-      "references": [
-        {
-          "path": "scripts/seed-no2-activity.mjs"
-        }
-      ]
+      "status": "excluded"
     },
     {
       "host": "shafaq.com",
@@ -12859,18 +12558,10 @@
       "host": "simpleflying.com",
       "provider": "simpleflying.com",
       "kind": "structured",
-      "observed": true,
+      "observed": false,
       "license": "Provider terms for this upstream API/dataset; verify before redistribution",
       "attribution": "Credit simpleflying.com and link to the original upstream API/dataset.",
-      "status": "terms-review",
-      "references": [
-        {
-          "path": "scripts/seed-aviation.mjs"
-        },
-        {
-          "path": "server/worldmonitor/aviation/v1/list-aviation-news.ts"
-        }
-      ]
+      "status": "excluded"
     },
     {
       "host": "singularityhub.com",
@@ -12939,12 +12630,6 @@
       "references": [
         {
           "path": "api/channel-oauth-bind.ts"
-        },
-        {
-          "path": "api/slack/oauth/callback.ts"
-        },
-        {
-          "path": "api/slack/oauth/start.ts"
         }
       ]
     },
@@ -12971,9 +12656,6 @@
       "attribution": "Processed with SlideRule Earth (slideruleearth.io); credit NASA ICESat-2 ATL13 and ATL06 (NSIDC).",
       "status": "terms-review",
       "references": [
-        {
-          "path": "scripts/seed-reservoir-levels.mjs"
-        },
         {
           "path": "src/components/reservoir-levels-view.ts"
         }
@@ -13115,9 +12797,6 @@
       "attribution": "RIPEstat / RIPE NCC; routing origins from RIS and ASN holders from WHOIS; optional reverse DNS. Not attacker attribution. See https://www.ripe.net/about-us/legal/ripestat-service-terms-and-conditions/.",
       "status": "terms-review",
       "references": [
-        {
-          "path": "server/worldmonitor/cyber/v1/get-network-info.ts"
-        },
         {
           "path": "src/components/cyber-network-info.ts"
         }
@@ -13631,9 +13310,6 @@
           "path": "scripts/ais-relay.cjs"
         },
         {
-          "path": "server/worldmonitor/leads/v1/register-interest.ts"
-        },
-        {
           "path": "src/services/story-share.ts"
         },
         {
@@ -13978,9 +13654,6 @@
       "attribution": "Excluded from the external-provider count: not an ingested upstream dataset.",
       "status": "excluded",
       "references": [
-        {
-          "path": "api/product-catalog.js"
-        },
         {
           "path": "scripts/ais-relay.cjs"
         }
@@ -14410,18 +14083,10 @@
       "host": "thepointsguy.com",
       "provider": "thepointsguy.com",
       "kind": "structured",
-      "observed": true,
+      "observed": false,
       "license": "Provider terms for this upstream API/dataset; verify before redistribution",
       "attribution": "Credit thepointsguy.com and link to the original upstream API/dataset.",
-      "status": "terms-review",
-      "references": [
-        {
-          "path": "scripts/seed-aviation.mjs"
-        },
-        {
-          "path": "server/worldmonitor/aviation/v1/list-aviation-news.ts"
-        }
-      ]
+      "status": "excluded"
     },
     {
       "host": "theprovince.com",
@@ -14558,9 +14223,6 @@
       "attribution": "Credit thinkglobalhealth.github.io and link to the original upstream API/dataset.",
       "status": "terms-review",
       "references": [
-        {
-          "path": "scripts/seed-disease-outbreaks.mjs"
-        },
         {
           "path": "scripts/seed-vpd-tracker.mjs"
         }
@@ -14724,15 +14386,10 @@
       "host": "tools.cdc.gov",
       "provider": "tools.cdc.gov",
       "kind": "structured",
-      "observed": true,
+      "observed": false,
       "license": "Provider terms for this upstream API/dataset; verify before redistribution",
       "attribution": "Credit tools.cdc.gov and link to the original upstream API/dataset.",
-      "status": "terms-review",
-      "references": [
-        {
-          "path": "scripts/seed-disease-outbreaks.mjs"
-        }
-      ]
+      "status": "excluded"
     },
     {
       "host": "transparency.ems.rs",
@@ -15175,9 +14832,6 @@
       "references": [
         {
           "path": "scripts/ais-relay.cjs"
-        },
-        {
-          "path": "scripts/seed-cyber-threats.mjs"
         }
       ]
     },
@@ -15320,18 +14974,10 @@
       "host": "viewfromthewing.com",
       "provider": "viewfromthewing.com",
       "kind": "structured",
-      "observed": true,
+      "observed": false,
       "license": "Provider terms for this upstream API/dataset; verify before redistribution",
       "attribution": "Credit viewfromthewing.com and link to the original upstream API/dataset.",
-      "status": "terms-review",
-      "references": [
-        {
-          "path": "scripts/seed-aviation.mjs"
-        },
-        {
-          "path": "server/worldmonitor/aviation/v1/list-aviation-news.ts"
-        }
-      ]
+      "status": "excluded"
     },
     {
       "host": "vlast.kz",
@@ -15440,9 +15086,6 @@
       "attribution": "Excluded from the external-provider count: not an ingested upstream dataset.",
       "status": "excluded",
       "references": [
-        {
-          "path": "server/worldmonitor/leads/v1/register-interest.ts"
-        },
         {
           "path": "src/services/story-share.ts"
         }
@@ -15630,9 +15273,6 @@
       "status": "reviewed",
       "references": [
         {
-          "path": "api/mcp/skill-extension/generated.ts"
-        },
-        {
           "path": "scripts/ais-relay.cjs"
         },
         {
@@ -15670,15 +15310,6 @@
           "path": "api/_agent-metadata.ts"
         },
         {
-          "path": "api/a2a.ts"
-        },
-        {
-          "path": "api/ask.ts"
-        },
-        {
-          "path": "api/mcp/skill-extension/generated.ts"
-        },
-        {
           "path": "api/miit-news.js"
         },
         {
@@ -15692,9 +15323,6 @@
         },
         {
           "path": "api/opensky.js"
-        },
-        {
-          "path": "api/referral/me.ts"
         },
         {
           "path": "api/reverse-geocode.js"
@@ -15833,9 +15461,6 @@
         },
         {
           "path": "src/services/runtime.ts"
-        },
-        {
-          "path": "src/settings-main.ts"
         }
       ]
     },
@@ -15868,9 +15493,6 @@
       "attribution": "Excluded from the external-provider count: not an ingested upstream dataset.",
       "status": "excluded",
       "references": [
-        {
-          "path": "api/docs-mcp.ts"
-        },
         {
           "path": "src/config/docs-locale-seo.ts"
         }
@@ -16437,35 +16059,19 @@
       "host": "www.aviationpros.com",
       "provider": "www.aviationpros.com",
       "kind": "structured",
-      "observed": true,
+      "observed": false,
       "license": "Provider terms for this upstream API/dataset; verify before redistribution",
       "attribution": "Credit www.aviationpros.com and link to the original upstream API/dataset.",
-      "status": "terms-review",
-      "references": [
-        {
-          "path": "scripts/seed-aviation.mjs"
-        },
-        {
-          "path": "server/worldmonitor/aviation/v1/list-aviation-news.ts"
-        }
-      ]
+      "status": "excluded"
     },
     {
       "host": "www.aviationweek.com",
       "provider": "www.aviationweek.com",
       "kind": "structured",
-      "observed": true,
+      "observed": false,
       "license": "Provider terms for this upstream API/dataset; verify before redistribution",
       "attribution": "Credit www.aviationweek.com and link to the original upstream API/dataset.",
-      "status": "terms-review",
-      "references": [
-        {
-          "path": "scripts/seed-aviation.mjs"
-        },
-        {
-          "path": "server/worldmonitor/aviation/v1/list-aviation-news.ts"
-        }
-      ]
+      "status": "excluded"
     },
     {
       "host": "www.azadliq.org",
@@ -16797,15 +16403,10 @@
       "host": "www.carbonbrief.org",
       "provider": "www.carbonbrief.org",
       "kind": "structured",
-      "observed": true,
+      "observed": false,
       "license": "Provider terms for this upstream API/dataset; verify before redistribution",
       "attribution": "Credit www.carbonbrief.org and link to the original upstream API/dataset.",
-      "status": "terms-review",
-      "references": [
-        {
-          "path": "scripts/seed-climate-news.mjs"
-        }
-      ]
+      "status": "excluded"
     },
     {
       "host": "www.cbc.bb",
@@ -16860,9 +16461,6 @@
       "references": [
         {
           "path": "scripts/lib/border-route-sources.mjs"
-        },
-        {
-          "path": "server/worldmonitor/displacement/v1/cross-border-data.ts"
         }
       ]
     },
@@ -16996,15 +16594,10 @@
       "host": "www.cidrap.umn.edu",
       "provider": "www.cidrap.umn.edu",
       "kind": "structured",
-      "observed": true,
+      "observed": false,
       "license": "Provider terms for this upstream API/dataset; verify before redistribution",
       "attribution": "Credit www.cidrap.umn.edu and link to the original upstream API/dataset.",
-      "status": "terms-review",
-      "references": [
-        {
-          "path": "scripts/seed-disease-outbreaks.mjs"
-        }
-      ]
+      "status": "excluded"
     },
     {
       "host": "www.ciperchile.cl",
@@ -17066,15 +16659,10 @@
       "host": "www.climatecentral.org",
       "provider": "www.climatecentral.org",
       "kind": "structured",
-      "observed": true,
+      "observed": false,
       "license": "Provider terms for this upstream API/dataset; verify before redistribution",
       "attribution": "Credit www.climatecentral.org and link to the original upstream API/dataset.",
-      "status": "terms-review",
-      "references": [
-        {
-          "path": "scripts/seed-climate-news.mjs"
-        }
-      ]
+      "status": "excluded"
     },
     {
       "host": "www.cloudflarestatus.com",
@@ -17759,9 +17347,6 @@
       "status": "terms-review",
       "references": [
         {
-          "path": "scripts/seed-disease-outbreaks.mjs"
-        },
-        {
           "path": "scripts/seed-security-advisories.mjs"
         }
       ]
@@ -18228,18 +17813,10 @@
       "host": "www.flightglobal.com",
       "provider": "www.flightglobal.com",
       "kind": "structured",
-      "observed": true,
+      "observed": false,
       "license": "Provider terms for this upstream API/dataset; verify before redistribution",
       "attribution": "Credit www.flightglobal.com and link to the original upstream API/dataset.",
-      "status": "terms-review",
-      "references": [
-        {
-          "path": "scripts/seed-aviation.mjs"
-        },
-        {
-          "path": "server/worldmonitor/aviation/v1/list-aviation-news.ts"
-        }
-      ]
+      "status": "excluded"
     },
     {
       "host": "www.foreignaffairs.com",
@@ -18312,9 +17889,6 @@
       "references": [
         {
           "path": "scripts/lib/border-route-sources.mjs"
-        },
-        {
-          "path": "server/worldmonitor/displacement/v1/cross-border-data.ts"
         }
       ]
     },
@@ -18393,13 +17967,7 @@
       "status": "terms-review",
       "references": [
         {
-          "path": "api/mcp/registry/_travel-risk-document.ts"
-        },
-        {
           "path": "scripts/build-seasonal-hazard-calendar.mjs"
-        },
-        {
-          "path": "scripts/seed-natural-events.mjs"
         }
       ]
     },
@@ -18620,9 +18188,6 @@
         },
         {
           "path": "scripts/seed-security-advisories.mjs"
-        },
-        {
-          "path": "server/worldmonitor/displacement/v1/cross-border-data.ts"
         },
         {
           "path": "shared/news-catalog.json"
@@ -18892,9 +18457,6 @@
       "references": [
         {
           "path": "scripts/seed-energy-intelligence.mjs"
-        },
-        {
-          "path": "src/components/EnergyCrisisPanel.ts"
         }
       ]
     },
@@ -19733,9 +19295,6 @@
           "path": "scripts/comparison-shortlist.mjs"
         },
         {
-          "path": "server/worldmonitor/leads/v1/register-interest.ts"
-        },
-        {
           "path": "src/services/story-share.ts"
         }
       ]
@@ -19914,9 +19473,6 @@
       "references": [
         {
           "path": "scripts/lib/border-route-sources.mjs"
-        },
-        {
-          "path": "server/worldmonitor/displacement/v1/cross-border-data.ts"
         }
       ]
     },
@@ -20194,9 +19750,6 @@
           "path": "scripts/lib/border-route-sources.mjs"
         },
         {
-          "path": "server/worldmonitor/displacement/v1/cross-border-data.ts"
-        },
-        {
           "path": "src/components/UkmtoIncidentsPanel.ts"
         }
       ]
@@ -20233,15 +19786,10 @@
       "host": "www.ncei.noaa.gov",
       "provider": "www.ncei.noaa.gov",
       "kind": "structured",
-      "observed": true,
+      "observed": false,
       "license": "Provider terms for this upstream API/dataset; verify before redistribution",
       "attribution": "Credit www.ncei.noaa.gov and link to the original upstream API/dataset.",
-      "status": "terms-review",
-      "references": [
-        {
-          "path": "scripts/seed-climate-ocean-ice.mjs"
-        }
-      ]
+      "status": "excluded"
     },
     {
       "host": "www.netlifystatus.com",
@@ -21998,9 +21546,6 @@
           "path": "scripts/seed-research.mjs"
         },
         {
-          "path": "server/worldmonitor/research/v1/list-tech-events.ts"
-        },
-        {
           "path": "shared/news-catalog.json"
         }
       ]
@@ -22171,15 +21716,12 @@
     {
       "host": "www.theguardian.com",
       "provider": "www.theguardian.com",
-      "kind": "feed+structured",
+      "kind": "feed",
       "observed": true,
       "license": "Provider terms for this feed publisher; verify before redistribution",
       "attribution": "Credit www.theguardian.com and link to the original feed publisher.",
       "status": "terms-review",
       "references": [
-        {
-          "path": "scripts/seed-climate-news.mjs"
-        },
         {
           "path": "shared/news-catalog.json"
         }
@@ -22548,29 +22090,19 @@
       "host": "www.unep.org",
       "provider": "www.unep.org",
       "kind": "structured",
-      "observed": true,
+      "observed": false,
       "license": "Provider terms for this upstream API/dataset; verify before redistribution",
       "attribution": "Credit www.unep.org and link to the original upstream API/dataset.",
-      "status": "terms-review",
-      "references": [
-        {
-          "path": "scripts/seed-climate-news.mjs"
-        }
-      ]
+      "status": "excluded"
     },
     {
       "host": "www.unognewsroom.org",
       "provider": "www.unognewsroom.org",
       "kind": "structured",
-      "observed": true,
+      "observed": false,
       "license": "Provider terms for this upstream API/dataset; verify before redistribution",
       "attribution": "Credit www.unognewsroom.org and link to the original upstream API/dataset.",
-      "status": "terms-review",
-      "references": [
-        {
-          "path": "scripts/seed-disease-outbreaks.mjs"
-        }
-      ]
+      "status": "excluded"
     },
     {
       "host": "www.upworthy.com",
@@ -22809,9 +22341,6 @@
       "status": "terms-review",
       "references": [
         {
-          "path": "scripts/seed-disease-outbreaks.mjs"
-        },
-        {
           "path": "scripts/seed-security-advisories.mjs"
         },
         {
@@ -22828,15 +22357,6 @@
       "attribution": "Credit www.windy.com and link to the original upstream API/dataset.",
       "status": "terms-review",
       "references": [
-        {
-          "path": "api/mcp/registry/webcam-tools.ts"
-        },
-        {
-          "path": "api/mcp/skill-extension/generated.ts"
-        },
-        {
-          "path": "server/worldmonitor/webcam/v1/get-webcam-image.ts"
-        },
         {
           "path": "src/services/webcams/index.ts"
         }
@@ -22897,28 +22417,7 @@
           "path": "api/_cors.js"
         },
         {
-          "path": "api/a2a.ts"
-        },
-        {
-          "path": "api/ask.ts"
-        },
-        {
           "path": "api/customer-portal.ts"
-        },
-        {
-          "path": "api/mcp/auth.ts"
-        },
-        {
-          "path": "api/mcp/checkout.ts"
-        },
-        {
-          "path": "api/mcp/skill-extension/generated.ts"
-        },
-        {
-          "path": "api/mcp/ui/news-dashboard-app.ts"
-        },
-        {
-          "path": "api/mcp/ui/shell.ts"
         },
         {
           "path": "api/not-found.ts"
@@ -23032,9 +22531,6 @@
           "path": "scripts/replay-orbital-change.mjs"
         },
         {
-          "path": "scripts/seed-no2-activity.mjs"
-        },
-        {
           "path": "scripts/seo-indexnow-submit.mjs"
         },
         {
@@ -23053,12 +22549,6 @@
           "path": "server/_shared/entitlement-coverage.ts"
         },
         {
-          "path": "server/_shared/investigations-client.ts"
-        },
-        {
-          "path": "server/worldmonitor/cyber/v1/get-network-info.ts"
-        },
-        {
           "path": "server/worldmonitor/intelligence/v1/_country-brief-evidence.ts"
         },
         {
@@ -23069,9 +22559,6 @@
         },
         {
           "path": "src/components/CountryDeepDivePanel.ts"
-        },
-        {
-          "path": "src/components/RuntimeConfigPanel.ts"
         },
         {
           "path": "src/config/dashboard-reference-links.ts"
@@ -23087,12 +22574,6 @@
         },
         {
           "path": "src/embed/embed-url.ts"
-        },
-        {
-          "path": "src/plugin-country-main.ts"
-        },
-        {
-          "path": "src/services/country-brief-host-transport.ts"
         },
         {
           "path": "src/services/country-brief-source.ts"
@@ -23220,9 +22701,6 @@
         },
         {
           "path": "scripts/lib/live-video-channel-live.mjs"
-        },
-        {
-          "path": "server/worldmonitor/aviation/v1/get-youtube-live-stream-info.ts"
         },
         {
           "path": "src/config/live-video-sources.ts"
@@ -23429,9 +22907,6 @@
         },
         {
           "path": "scripts/cross-strait-activity/japan-x.mjs"
-        },
-        {
-          "path": "server/worldmonitor/leads/v1/register-interest.ts"
         }
       ]
     },

@@ -23,7 +23,6 @@ import {
   buildLogicalProviders,
   catalogProviderIdentities,
   FEED_DECLARATION_FILES,
-  isSyndicationTransportEntry,
   loadSourceGeography,
   scanNamedFeedDeclarations,
   validateFeedBurnerPublisherIdentity,
@@ -36,20 +35,10 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 // CI and committed output already use.
 export const compareText = (left, right) => left.localeCompare(right, 'en-US');
 const MANIFEST_PATH = 'shared/source-attribution-manifest.json';
-const DOCS_PATH = 'docs/source-attribution.mdx';
-// MDX comments, not HTML ones: Mintlify parses docs/source-attribution.mdx as MDX v3,
-// which rejects `<!--` ("Unexpected character `!` before name") and fails the
-// whole deployment. The markers are interpolated into RegExp below, and `{`,
-// `*`, `}` are metacharacters, so every interpolation must go through
-// escapeRegExp — writing them raw silently stops the generator finding its own
-// block.
-const BEGIN_MARKER = '{/* BEGIN GENERATED SOURCE ATTRIBUTION */}';
-const END_MARKER = '{/* END GENERATED SOURCE ATTRIBUTION */}';
 const MANIFEST_STATUSES = new Set(['terms-review', 'reviewed', 'excluded']);
 const CREDIT_BEARING_STATUSES = new Set(['terms-review', 'reviewed']);
 const ERROR_PRINT_LIMIT = 20;
 const REGENERATE_HINT = 'run node scripts/source-attribution.mjs --write';
-const REFERENCE_DISPLAY_LIMIT = 4;
 const MANIFEST_KIND_RE = /^(?:structured|feed|operational-status)(?:\+(?:structured|feed|operational-status))*$/;
 const LOGICAL_KIND_RE = /^(?:candidate|structured|feed|operational-status)(?:\+(?:structured|feed|operational-status))*$/;
 
@@ -1459,6 +1448,7 @@ const DYNAMIC_HOSTS = [
 ];
 
 const EXCLUDED_HOSTS = new Set([
+  'app.zupirus.com',
   'creativecommons.org',
   'www.nationalarchives.gov.uk',
   'test',
@@ -1477,8 +1467,9 @@ const EXCLUDED_HOSTS = new Set([
   't.me',
   'reddit.com',
   'openrouter.ai',
-  // AI model provider (server/_shared/llm-anthropic.ts), not an ingested dataset.
+  // Model inference providers used by the AI APIs.
   'api.anthropic.com',
+  'generativelanguage.googleapis.com',
   'api.typesafe.ai',
   'tts.baidu.com',
   'api.indexnow.org',
@@ -1951,8 +1942,7 @@ export function buildManifest(
     if (observedHosts.has(oldEntry.host)) continue;
     // A retired row keeps its credit but loses its references: the scanner no
     // longer finds the host in those files, so publishing them would assert a
-    // source path that does not contain it. The docs cell falls back to
-    // "No current fetch observed", which is what is actually true.
+    // source path that does not contain it.
     const { references, ...retained } = oldEntry;
     if (retained.observed !== false && !MANIFEST_STATUSES.has(retained.status)) {
       throw new Error(`source-attribution: cannot retire ${retained.host} because its manifest status is invalid`);
@@ -2305,70 +2295,6 @@ export function sourceAttributionStats(inventory, manifest) {
   return sourceAttributionLedgerStats(manifest, { observedHosts: inventory.length });
 }
 
-function markdownCell(value) {
-  return String(value ?? '').replaceAll('|', '\\|').replaceAll('\n', ' ');
-}
-
-export function renderAttributionSection(inventory, manifest) {
-  const stats = sourceAttributionStats(inventory, manifest);
-  const entries = [...(manifest.entries || []), ...(manifest.logicalEntries || [])]
-    .sort((a, b) => compareText(a.provider || '', b.provider || '') || compareText(a.host, b.host));
-  const rows = entries.map((entry) => {
-    const references = entry.references || [];
-    // Say when the list is cut. A reader auditing where a provider is used
-    // otherwise reads four paths as the complete answer.
-    const refs = references.length > REFERENCE_DISPLAY_LIMIT
-      ? `${references.slice(0, REFERENCE_DISPLAY_LIMIT).map((reference) => reference.path).join(', ')}, +${references.length - REFERENCE_DISPLAY_LIMIT} more`
-      : references.map((reference) => reference.path).join(', ');
-    const surface = entry.observed === false
-      ? 'Excluded / candidate'
-      : (isSyndicationTransportEntry(entry)
-        ? `${entry.kind} (syndication transport)`
-        : entry.kind);
-    const sourceRef = refs || (entry.observed === false ? 'No current fetch observed' : 'Manifest-only review row');
-    return `| ${markdownCell(entry.provider)} (${markdownCell(entry.host)}) | ${markdownCell(surface)} — ${markdownCell(sourceRef)} |`;
-  });
-  return [
-    '## Observed Source Inventory',
-    '',
-    BEGIN_MARKER,
-    `This generated inventory covers **${stats.activeHosts} active source hosts** representing **${stats.providerCount} active providers** (**${stats.structuredHosts} structured/API**, **${stats.feedHosts} feed**, and **${stats.operationalStatusHosts} operational-status** hosts). It is derived from source declarations in \`scripts/\`, \`server/\`, \`api/\`, and \`src/\`. Each row shows the configured provider identity and where the source is referenced. Syndication transports such as FeedBurner and Google News remain listed as hosts and are not counted as publishers.`,
-    '',
-    '| Provider | Observed surface |',
-    '| --- | --- |',
-    ...rows,
-    END_MARKER,
-  ].join('\n');
-}
-
-function escapeRegExp(value) {
-  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-}
-
-function inventoryMarkerPattern(leadingNewline) {
-  return new RegExp(
-    `${leadingNewline ? '\\n' : ''}## (?:Audited|Observed) (?:Upstream|Source) Inventory\\n+` +
-      `${escapeRegExp(BEGIN_MARKER)}[\\s\\S]*?${escapeRegExp(END_MARKER)}`,
-  );
-}
-
-/** Single source of truth for locating the generated block, shared with the test. */
-export function matchGeneratedAttributionSection(docs) {
-  return docs.match(inventoryMarkerPattern(false))?.[0];
-}
-
-function updateDocs(rootDir, section) {
-  const path = join(rootDir, DOCS_PATH);
-  const current = readFileSync(path, 'utf8');
-  const markerPattern = inventoryMarkerPattern(true);
-  const updated = markerPattern.test(current)
-    // Function replacement: `section` is generated from manifest text that can
-    // contain `$&`/`$'`, which String.replace would otherwise expand.
-    ? current.replace(markerPattern, () => `\n${section}`)
-    : `${current.trimEnd()}\n\n${section}\n`;
-  writeFileSync(path, updated);
-}
-
 export function buildSourceAttributionStats({ rootDir = ROOT, validate = true } = {}) {
   const manifest = loadManifest(rootDir);
   if (!validate) return sourceAttributionLedgerStats(manifest);
@@ -2393,8 +2319,6 @@ export function checkSourceAttribution(rootDir = ROOT) {
   // "missing manifest entry" per host and never names the real cause.
   const manifestPath = join(rootDir, MANIFEST_PATH);
   if (!existsSync(manifestPath)) return { errors: [`${MANIFEST_PATH} is missing; ${REGENERATE_HINT}`] };
-  const docsPath = join(rootDir, DOCS_PATH);
-  if (!existsSync(docsPath)) return { errors: [`${DOCS_PATH} is missing; ${REGENERATE_HINT}`] };
   const inventory = scanUpstreamHosts(rootDir);
   const previous = loadManifest(rootDir);
   const errors = validateManifest(inventory, previous);
@@ -2413,10 +2337,6 @@ export function checkSourceAttribution(rootDir = ROOT) {
   }));
   if (readFileSync(manifestPath, 'utf8') !== rebuilt) {
     return { errors: [`${MANIFEST_PATH} is out of date; ${REGENERATE_HINT}`] };
-  }
-  const actual = matchGeneratedAttributionSection(readFileSync(docsPath, 'utf8'));
-  if (actual !== renderAttributionSection(inventory, previous)) {
-    return { errors: [`${DOCS_PATH} is out of date; ${REGENERATE_HINT}`] };
   }
   return { errors: [], stats: sourceAttributionStats(inventory, previous) };
 }
@@ -2468,15 +2388,9 @@ export function runSourceAttribution({
         declarations,
         geography: loadSourceGeography(rootDir),
       });
-      // Render and count before writing anything. Both throw on a manifest row
-      // that no longer validates, and a row retired by an earlier run is now kept
-      // rather than dropped — so writing first would leave the manifest rewritten,
-      // the docs stale, and every rerun repeating it.
-      const section = renderAttributionSection(inventory, manifest);
       const stats = sourceAttributionStats(inventory, manifest);
       const serialized = serializeManifest(manifest);
       writeFileSync(join(rootDir, MANIFEST_PATH), serialized);
-      updateDocs(rootDir, section);
       const retired = manifest.entries.filter((entry) => entry.observed === false).map((entry) => entry.host);
       const newlyRetired = retired.filter(
         (host) => (previous.entries || []).some((entry) => entry.host === host && entry.observed !== false),
