@@ -15,12 +15,7 @@
 // panel no longer needs. That is exactly what `cii` and `strategic-risk` did in
 // production on 2026-08-13.
 //
-// This runs as a `lint:*` script rather than only as a test because the edit it
-// must catch is "someone changed a panel", which touches nothing under tests/.
-// `scripts/prepush-changed-tests.sh` only runs a test file when that test file
-// is itself in the changed set, so a test-only guard would first surface in CI
-// after the PR is already open. Wired into .husky/pre-push on `src/` exactly
-// like `lint:safe-html`, it fires on the edit that matters.
+// The pre-push hook runs this guard when panel sources change.
 //
 // The guard is scoped to Panel subclasses (transitively). Classes with their
 // own unrelated `content` field — `CountryDeepDivePanel` and `RouteExplorer`
@@ -128,29 +123,7 @@ export const DIRECT_WRITE_PATTERNS = [
  * `insertAdjacentElement` sibling insert (see DIRECT_WRITE_PATTERNS).
  */
 export const LEGACY_DIRECT_CONTENT_WRITES = [
-  'src/components/AirlineIntelPanel.ts :: setTrustedHtml(this.content, …) x8',
-  'src/components/DeductionPanel.ts :: replaceChildren(this.content, …) x1',
-  'src/components/DefensePatentsPanel.ts :: replaceChildren(this.content, …) x1',
-  'src/components/GdeltIntelPanel.ts :: this.content.insertAdjacentElement(…) x1',
-  'src/components/GoodThingsDigestPanel.ts :: setTrustedHtml(this.content, …) x1',
-  'src/components/HeroSpotlightPanel.ts :: setTrustedHtml(this.content, …) x1',
-  'src/components/LatestBriefPanel.ts :: clearChildren(this.content) x1',
-  'src/components/LatestBriefPanel.ts :: replaceChildren(this.content, …) x1',
-  'src/components/LatestBriefPanel.ts :: this.content.appendChild(…) x1',
-  'src/components/ProgressChartsPanel.ts :: replaceChildren(this.content, …) x1',
-  'src/components/ProgressChartsPanel.ts :: setTrustedHtml(this.content, …) x1',
-  'src/components/ProgressChartsPanel.ts :: this.content.appendChild(…) x3',
-  'src/components/ProgressChartsPanel.ts :: this.content.insertBefore(…) x1',
-  'src/components/RegionalIntelligenceBoard.ts :: replaceChildren(this.content, …) x1',
-  'src/components/RegulationPanel.ts :: setTrustedHtml(this.content, …) x1',
-  'src/components/RenewableEnergyPanel.ts :: replaceChildren(this.content, …) x1',
-  'src/components/RenewableEnergyPanel.ts :: this.content.appendChild(…) x3',
-  'src/components/RuntimeConfigPanel.ts :: setTrustedHtml(this.content, …) x2',
-  'src/components/ServiceStatusPanel.ts :: replaceChildren(this.content, …) x1',
-  'src/components/SpeciesComebackPanel.ts :: replaceChildren(this.content, …) x1',
-  'src/components/SpeciesComebackPanel.ts :: this.content.appendChild(…) x2',
   'src/components/SupplyChainPanel.ts :: this.content.prepend(…) x1',
-  'src/components/TechEventsPanel.ts :: replaceChildren(this.content, …) x1',
 ];
 
 /**
@@ -176,11 +149,10 @@ export const MIGRATED_BY_6557 = [
 export const GUARD_EXEMPT_FILES = new Set(['src/components/Panel.ts']);
 
 /**
- * Floor for the Panel-subclass scan, derived from the 108 files it found at
- * #6557. A renamed base class or a moved directory would otherwise silently
- * shrink the population to zero and let every assertion pass vacuously.
+ * The Finance tree contains 44 Panel subclasses. This floor catches an
+ * incomplete scan caused by a moved directory or renamed base class.
  */
-export const MIN_PANEL_SUBCLASS_FILES = 100;
+export const MIN_PANEL_SUBCLASS_FILES = 44;
 
 // `stripComments` and `collectTsFiles` moved to ./lib/source-scan.mjs in #7833.
 // The copy that lived here ran its block-comment regex over RAW source, so a
@@ -300,7 +272,7 @@ function main() {
 
   if (result.subclassFiles.length < MIN_PANEL_SUBCLASS_FILES) {
     problems.push(
-      `Expected >= ${MIN_PANEL_SUBCLASS_FILES} Panel subclass files (108 at #6557), found ${result.subclassFiles.length} — the scan or the base-class name has drifted.`,
+      `Expected >= ${MIN_PANEL_SUBCLASS_FILES} Panel subclass files, found ${result.subclassFiles.length} — the scan or the base-class name has drifted.`,
     );
   }
 
@@ -314,7 +286,7 @@ function main() {
   if (result.stale.length > 0) {
     problems.push(
       'These recorded writes no longer match the tree. Update LEGACY_DIRECT_CONTENT_WRITES in scripts/enforce-panel-content-writes.mjs (lower the count, or delete the line) so the inventory keeps matching reality.',
-      'FIRST, though: if the write that vanished was a LOADING branch, check it did not move to setContentNodes — that clears through clearErrorState() and flattens the retry ladder to its 15s floor. tests/dom/panel-content-write-6678.test.mts and tests/dom/panel-error-latch-6577.test.mts red if it did. Routing a loading branch through the inherited showLoading() is fine and legitimately zeroes the entry.',
+      'FIRST, though: if the write that vanished was a LOADING branch, check it did not move to setContentNodes — that clears through clearErrorState() and flattens the retry ladder to its 15s floor. Routing a loading branch through the inherited showLoading() is fine and legitimately zeroes the entry.',
       ...result.stale.map((pair) => `  - ${pair}`),
     );
   }
