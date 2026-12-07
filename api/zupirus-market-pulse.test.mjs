@@ -158,3 +158,29 @@ test('Market Pulse reports Redis outages without a fresh data timestamp', async 
   assert.equal(payload.updatedAt, null);
   assert.deepEqual(payload.tickers, []);
 });
+
+test('Market Pulse preserves a valid empty calendar when the quotes fail', async (t) => {
+  mockRedis(t, (commands) => Response.json(commands.map(([, key]) => (
+    key === 'economic:econ-calendar:v1'
+      ? { result: JSON.stringify({ events: [] }) }
+      : { error: 'Redis read failed' }
+  ))));
+  const response = await marketPulse(request());
+  const payload = await response.json();
+  assert.equal(response.status, 200);
+  assert.equal(payload.status, 'partial');
+  assert.equal(payload.calendarStatus, 'ok');
+  assert.deepEqual(payload.upcomingEvents, []);
+});
+
+test('Market Pulse excludes future observations from freshness and updatedAt', async (t) => {
+  const now = Date.parse('2026-12-05T10:00:00Z');
+  t.mock.method(Date, 'now', () => now);
+  mockRedis(t, (commands) => Response.json(commands.map(([, key]) => ({
+    result: key === 'market:crypto:v1' ? JSON.stringify({ quotes: [{ symbol: 'BTC', price: 2100, priceAt: now + 86_400_000 }] }) : null,
+  }))));
+  const payload = await (await marketPulse(request())).json();
+  assert.equal(payload.tickers[0].asOf, null);
+  assert.equal(payload.tickers[0].stale, null);
+  assert.equal(payload.updatedAt, null);
+});

@@ -30,11 +30,8 @@ test('Finance calendar distinguishes a source outage from an empty schedule', as
     if (url.origin !== baseURL) return route.abort();
     if (url.pathname === '/api/market-pulse') {
       return route.fulfill({ json: {
-        status: 'partial',
-        tickers: [{
-          id: 'XAUUSD', symbol: 'XAUUSD', label: 'XAU/USD', price: 2081,
-          panelId: 'gold-intelligence', source: 'Nguồn kiểm thử',
-        }],
+        status: 'unavailable',
+        tickers: [],
         upcomingEvents: [],
         nextEvent: null,
         calendarStatus,

@@ -572,8 +572,8 @@ if [ ! -f node_modules/.package-lock.json ]; then
   npm ci --cache "$npm_config_cache" --prefer-offline || exit 1
 fi
 
-if changed '^(\.github/workflows/[^/]+\.ya?ml|ARCHITECTURE\.md|scripts/docs-stats\.mjs|\.husky/pre-push)$'; then
-  echo "Checking workflow documentation contracts..."
+if changed '^(\.github/workflows/[^/]+\.ya?ml|ARCHITECTURE\.md|package\.json|\.husky/pre-push)$'; then
+  echo "Checking Markdown documentation..."
   npm run docs:check || exit 1
 fi
 
@@ -1118,8 +1118,6 @@ else
 fi
 
 echo "Running derived-file freshness check..."
-# Stale generated files (product facts, llms, AI search, catalogs, …) were over
-# half of CI test failures. Regenerate them here so the fix is one commit.
 if ! node scripts/generate-derived.mjs --check; then
   node scripts/generate-derived.mjs || exit 1
   echo "ERROR: derived files were stale and are now regenerated. Review and commit them, then push again."

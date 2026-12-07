@@ -399,6 +399,7 @@ export class ZupirusAiChatWidget {
       if (data.snapshotSources > 0) {
         metaParts.push(`${data.snapshotSources} nguồn dữ liệu`);
         if (data.snapshotStatus === 'partial') metaParts.push('Thiếu một phần dữ liệu');
+        if (data.hasLiveSnapshot === false) metaParts.push('Chưa xác nhận có báo giá mới');
       } else if (data.snapshotStatus === 'unavailable') {
         metaParts.push('Chưa có dữ liệu thị trường từ máy chủ');
       }

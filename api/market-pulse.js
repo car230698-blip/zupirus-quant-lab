@@ -6,6 +6,7 @@ import {
   getEcbChangePct,
   getUpcomingMarketEvents,
   normalizeMarketNumber,
+  quoteObservedAt,
 } from './_zupirus-market-data.js';
 
 export const config = { runtime: 'edge' };
@@ -31,8 +32,7 @@ function normalizeQuote(quote, defaultSource) {
   const price = normalizeMarketNumber(quote?.price ?? quote?.current_price ?? quote?.regularMarketPrice ?? quote?.value);
   if (price === null || price <= 0) return null;
   const declaredSource = quote.priceSource ?? quote.source;
-  const observedAt = [quote.priceAt, quote.asOf, quote.regularMarketTime, quote.lastTradeAt, quote.last_updated,
-    quote.observationDate, quote.date].map(asIsoTimestamp).find(Boolean) ?? null;
+  const observedAt = quoteObservedAt(quote);
   // The Alpha Vantage WTI history has daily observations. The writer encodes
   // the day as UTC midnight, so retain the producer's original date precision.
   const asOf = quote.priceBasis === 'spot' && declaredSource === 'Alpha Vantage'
@@ -58,7 +58,7 @@ function findQuote(list, matchers, source) {
   return null;
 }
 
-function lastFredQuote(raw) {
+function lastFredQuote(raw, nowMs) {
   const observations = raw?.series?.observations ?? raw?.observations;
   if (!Array.isArray(observations)) return null;
 
@@ -67,7 +67,7 @@ function lastFredQuote(raw) {
   let latest = null;
   for (let i = observations.length - 1; i >= 0; i--) {
     const quote = normalizeQuote(observations[i], 'FRED');
-    if (!quote?.asOf) continue;
+    if (!quote?.asOf || Date.parse(quote.asOf) > nowMs) continue;
     if (!latest) {
       latest = quote;
       continue;
@@ -89,12 +89,14 @@ function yieldChangeBps({ price, changePct, changeBps }) {
 }
 
 function withFreshness(quote, nowMs, maxAgeMs) {
+  const observedAt = Date.parse(quote.asOf);
+  const asOf = Number.isFinite(observedAt) && observedAt <= nowMs ? quote.asOf : null;
   return {
     price: quote.price,
     changePct: quote.changePct,
     source: quote.source,
-    asOf: quote.asOf,
-    stale: quote.asOf === null ? null : nowMs - Date.parse(quote.asOf) > maxAgeMs,
+    asOf,
+    stale: asOf === null ? null : nowMs - observedAt > maxAgeMs,
   };
 }
 
@@ -141,7 +143,7 @@ export default async function handler(req) {
     ?? findQuote(drivers, ['DX-Y.NYB'], 'Yahoo Finance');
   const liveUs10y = findQuote(allQuotes, ['^TNX'], 'Nguồn báo giá thị trường')
     ?? findQuote(drivers, ['^TNX'], 'Yahoo Finance');
-  const us10y = liveUs10y ?? lastFredQuote(fredDgs10);
+  const us10y = liveUs10y ?? lastFredQuote(fredDgs10, nowMs);
   const liveVix = findQuote(allQuotes, ['^VIX', 'VIX'], 'Yahoo Finance');
   const spotEurUsd = findQuote(commList, ['EURUSD=X', 'EURUSD', 'EUR/USD'], 'Yahoo Finance');
   const wti = findQuote(commList, ['CL=F', 'WTI'], 'Nguồn báo giá thị trường');
@@ -156,7 +158,7 @@ export default async function handler(req) {
     [findQuote(commList, ['GBPUSD=X', 'GBPUSD', 'GBP/USD'], 'Yahoo Finance'), { id: 'GBPUSD', symbol: 'GBPUSD', label: 'GBP/USD', decimals: 4, panelId: 'fx' }, INTRADAY_MAX_AGE],
     [wti, { id: 'WTI', symbol: wtiFutures ? 'CL=F' : 'WTI', label: wtiFutures ? 'WTI futures' : wti?.priceBasis === 'spot' ? 'WTI spot' : 'WTI', decimals: 2, prefix: '$', panelId: 'energy-complex' }, wti?.priceBasis === 'spot' ? DAILY_MAX_AGE : INTRADAY_MAX_AGE],
     [findQuote(cryptoList, ['btc', 'bitcoin', 'BTC-USD'], 'Nguồn báo giá crypto'), { id: 'BTC', symbol: 'BTC', label: 'BTC', decimals: 0, prefix: '$', panelId: 'macro-signals' }, INTRADAY_MAX_AGE],
-    [liveVix ?? lastFredQuote(fredVix), { id: 'VIX', symbol: 'VIX', label: 'VIX', decimals: 2, panelId: 'fear-greed' }, liveVix ? INTRADAY_MAX_AGE : DAILY_MAX_AGE],
+    [liveVix ?? lastFredQuote(fredVix, nowMs), { id: 'VIX', symbol: 'VIX', label: 'VIX', decimals: 2, panelId: 'fear-greed' }, liveVix ? INTRADAY_MAX_AGE : DAILY_MAX_AGE],
   ];
   const tickers = rows.flatMap(([quote, ticker, maxAgeMs]) =>
     quote ? [{ ...ticker, ...withFreshness(quote, nowMs, maxAgeMs) }] : []);
@@ -174,10 +176,10 @@ export default async function handler(req) {
   const upcomingEvents = getUpcomingMarketEvents(econCalendar, nowMs, { recentReleaseWindowMs: EVENT_RELEASE_WINDOW });
   const nextEvent = upcomingEvents[0] ?? null;
   const hasReadError = batch.some((result) => result.status === 'error');
-  const hasData = tickers.length > 0 || regime !== null || nextEvent !== null;
+  const hasData = tickers.length > 0 || regime !== null || calendarStatus === 'ok';
   const outage = hasReadError && !hasData;
   const status = !hasData ? 'unavailable'
-    : (hasReadError || tickers.length < rows.length) ? 'partial' : 'ok';
+    : (hasReadError || calendarStatus !== 'ok' || tickers.length < rows.length) ? 'partial' : 'ok';
   const updatedAt = tickers.reduce((latest, ticker) =>
     ticker.asOf && (!latest || ticker.asOf > latest) ? ticker.asOf : latest, null);
 

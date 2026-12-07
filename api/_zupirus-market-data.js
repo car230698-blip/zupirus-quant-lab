@@ -38,6 +38,11 @@ export function asIsoTimestamp(input) {
   return Number.isFinite(new Date(ms).getTime()) ? new Date(ms).toISOString() : null;
 }
 
+export function quoteObservedAt(quote) {
+  return [quote.priceAt, quote.asOf, quote.regularMarketTime, quote.lastTradeAt, quote.last_updated,
+    quote.observationDate, quote.date].map(asIsoTimestamp).find(Boolean) ?? null;
+}
+
 export function eventReleaseTimestamp(event) {
   const release = asIsoTimestamp(event?.releaseAt);
   if (release && ISO_INSTANT.test(release)) return Date.parse(release);

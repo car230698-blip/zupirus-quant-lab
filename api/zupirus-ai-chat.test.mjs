@@ -186,3 +186,20 @@ test('chat does not retrieve financial context for a greeting or fabricate fallb
   assert.deepEqual(keys, []);
   assert.deepEqual(JSON.parse(requests[0].messages.at(-1).content).referenceData.snapshotExcerpts, []);
 });
+
+for (const [ageMs, expected] of [[365 * 86_400_000, false], [-60_000, false], [60_000, true]]) {
+  test(`chat reports whether the selected price observation is live (age ${ageMs})`, async (t) => {
+    const now = Date.parse('2026-12-05T10:00:00Z');
+    t.mock.method(Date, 'now', () => now);
+    withSettings(t);
+    stubChatUpstreams(t, {
+      [commoditiesKey]: { quotes: [{ symbol: 'EURJPY=X', price: 161, priceAt: now - ageMs }] },
+    }, () => Response.json({ choices: [{ message: { content: 'EUR/JPY.' } }] }));
+
+    const response = await chat(request());
+    assert.equal(response.status, 200);
+    const payload = await response.json();
+    assert.equal(payload.snapshotSources, 1);
+    assert.equal(payload.hasLiveSnapshot, expected);
+  });
+}

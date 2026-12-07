@@ -1,22 +1,6 @@
 #!/usr/bin/env node
-// Regenerates every committed derived file (product facts, docs stats, llms,
-// AI search, catalogs, locales, legal digests, …) whose freshness check
-// fails. Stale derived files were over half of CI test failures, and fixing
-// one meant finding which of these generators the failing test wanted.
-//
-//   npm run generate          # rewrite whatever is stale
-//   npm run generate:check    # exit 1 and list the stale steps
-//
-// Each step runs its own --check first and writes only when that fails, so
-// generators that stamp today's date or rebuild PDFs do not churn files that
-// are already current. Generators read each other's outputs, so passes repeat
-// until every check is green.
-//
-// Not covered: `make generate` (proto + OpenAPI; the pre-push hook runs it),
-// app translations (scripts/translate-locales.mjs needs ANTHROPIC_API_KEY),
-// scripts/internal-links.mjs (needs TYPESAFE_API_KEY), and the sitemap and
-// docs page dates, which follow main's commit dates and are refreshed on
-// schedule and at build time rather than per branch.
+// Check and refresh the generated manifests used by the Finance web build.
+// The checks run concurrently and writes run in declaration order.
 import { spawn, spawnSync } from 'node:child_process';
 import { availableParallelism } from 'node:os';
 import { dirname, resolve } from 'node:path';
@@ -31,36 +15,10 @@ const MAX_PASSES = 3;
 // no faster. Writes stay sequential because generators read each other's output.
 const CHECK_CONCURRENCY = Math.max(1, Math.min(4, availableParallelism()));
 
-// [name, command, write flag]. Every command also accepts --check. Order
-// follows the data flow: the product config feeds the facts, which feed AI
-// search and the crawlable pages.
+// [name, command, optional write flag]. Each command also accepts --check.
 export const STEPS = [
-  ['CII coverage baseline', [NODE, 'scripts/generate-cii-coverage-baseline.mjs']],
-  ['browser news catalog', [...TSX, 'scripts/generate-browser-news-catalog.mjs']],
-  ['product facts', [...TSX, 'scripts/generate-public-product-facts.mjs']],
-  ['entitlement crosswalk', [NODE, 'scripts/generate-entitlement-crosswalk.mjs']],
-  ['country corpus slugs', [...TSX, 'scripts/generate-country-corpus-slugs.mjs']],
-  ['llms.txt', [...TSX, 'scripts/build-llms-full.mjs']],
-  ['AI search', [...TSX, 'scripts/build-ai-search.mjs']],
-  ['welcome teasers', [NODE, 'scripts/build-welcome-teasers.mjs']],
-  ['resilience coverage', [...TSX, 'scripts/sync-resilience-coverage.mjs']],
-  ['agent skills index', [NODE, 'scripts/build-agent-skills-index.mjs']],
-  ['source attribution', [NODE, 'scripts/source-attribution.mjs'], '--write'],
-  ['MCP source providers', [NODE, 'scripts/generate-mcp-source-providers.mjs']],
-  ['MCP discovery documents', [NODE, 'scripts/generate-mcp-discovery-documents.mjs']],
-  ['locale keys', [NODE, 'scripts/sync-locale-keys.mjs']],
-  ['zh-TW locales', ['python3', 'scripts/convert-zh-tw.py']],
   ['bootstrap tier keys', [NODE, 'scripts/sync-bootstrap-tier-keys.mjs']],
   ['live video channels', [...TSX, 'scripts/sync-live-video-refresh-channels.mjs']],
-  ['TUI catalog', [...TSX, 'scripts/sync-tui-catalog.mjs']],
-  ['sandbox fixtures', [NODE, 'scripts/generate-sandbox-fixtures.mjs']],
-  ['orbital watched sites', [...TSX, 'scripts/generate-orbital-watched-sites.mjs']],
-  ['population density boundaries', [...TSX, 'scripts/generate-population-density-boundaries.mjs']],
-  ['scorecard edge mirrors', [NODE, 'scripts/generate-scorecard-edge-mirrors.mjs']],
-  ['Sentry Convex probe filters', [NODE, 'scripts/sync-sentry-convex-probe-filters.mjs'], '--write'],
-  ['legal digests', [NODE, 'scripts/legal-digests.mjs']],
-  ['legal PDFs', [NODE, 'scripts/build-legal-pdfs.mjs']],
-  ['story phase fading study', [NODE, 'scripts/study-story-phase-fading.mjs']],
 ];
 
 function run([cmd, ...args], flag) {
@@ -112,20 +70,9 @@ async function main() {
       return 1;
     }
   }
-  const hasOpenCC = spawnSync('python3', ['-c', 'import opencc'], { stdio: 'ignore' }).status === 0;
-  const steps = STEPS.filter(([name]) => name !== 'zh-TW locales' || hasOpenCC);
-  if (!hasOpenCC) console.warn('generate: skipped zh-TW locales (pip install opencc-python-reimplemented==0.1.7)');
-
   const regenerated = new Set();
   for (let pass = 0; ; pass++) {
-    // Inventory facts are gitignored, read by later steps, and derived from the
-    // product facts, so every pass refreshes them before checking.
-    const inventory = run([NODE, 'scripts/generate-inventory-facts.mjs']);
-    if (!inventory.ok) {
-      console.error(`generate: inventory facts failed:\n${inventory.output}`);
-      return 1;
-    }
-    const stale = await checkSteps(steps);
+    const stale = await checkSteps(STEPS);
     if (stale.length === 0) {
       console.log(regenerated.size ? `generate: regenerated ${[...regenerated].join(', ')}` : 'generate: all derived files are current');
       return 0;

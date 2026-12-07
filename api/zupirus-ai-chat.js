@@ -10,6 +10,7 @@ import {
   getEcbChangePct,
   getUpcomingMarketEvents,
   normalizeMarketNumber,
+  quoteObservedAt,
 } from './_zupirus-market-data.js';
 
 export const config = { runtime: 'edge' };
@@ -256,8 +257,7 @@ function formatQuoteItem(q) {
   const name = q.name && q.name !== sym ? ` (${q.name})` : '';
   const price = normalizeMarketNumber(q.price ?? q.current_price ?? q.regularMarketPrice ?? q.value);
   const change = normalizeMarketNumber(q.changePct ?? q.changePercent ?? q.change_pct ?? q.price_change_percentage_24h ?? q.change);
-  const asOf = [q.priceAt, q.asOf, q.regularMarketTime, q.lastTradeAt, q.last_updated, q.observationDate, q.date]
-    .map(asIsoTimestamp).find(Boolean);
+  const asOf = quoteObservedAt(q);
   const priceText = price.toLocaleString('en-US', { maximumFractionDigits: 4 });
   const changeText = change === null ? '' : ` (${change >= 0 ? '+' : ''}${change.toFixed(2)}%)`;
   const basis = typeof sym === 'string' && sym.endsWith('=F') ? ' (kỳ hạn)' : '';
@@ -266,13 +266,12 @@ function formatQuoteItem(q) {
   return `${sym}${name}${basis}: ${priceText}${changeText}${provenance ? ` [${provenance}]` : ''}`;
 }
 
-function summarizePriorityQuotes(raw, label, prioritySymbols, limit, strictSelection = false) {
+function pickPriorityQuotes(raw, prioritySymbols, limit, strictSelection = false) {
   const list = extractQuotesArray(raw).filter((q) =>
     q && normalizeMarketNumber(q.price ?? q.current_price ?? q.regularMarketPrice ?? q.value) > 0);
   const bySymbol = new Map(list.map((q) => [String(q.symbol || q.ticker || q.id || '').toUpperCase(), q]));
   const preferred = prioritySymbols.map((symbol) => bySymbol.get(symbol)).filter(Boolean);
-  const picked = [...new Set(strictSelection ? preferred : [...preferred, ...list])].slice(0, limit);
-  return picked.length > 0 ? `${label}: ${picked.map(formatQuoteItem).join(' | ')}` : '';
+  return [...new Set(strictSelection ? preferred : [...preferred, ...list])].slice(0, limit);
 }
 
 function lastFredObs(raw) {
@@ -357,9 +356,21 @@ async function buildSystemContext(clientHeadlines, plan, now, signal) {
       .map(asIsoTimestamp).find(Boolean) ?? null;
     excerpts.push({ key, source: SOURCE_PROVENANCE[key] ?? 'FRED', observedAt, snapshotAt, summary: summary.slice(0, 1_400) });
   };
+  let hasLiveSnapshot = false;
+  const addQuotes = (key, label, symbols, limit, strict = false) => {
+    const quotes = pickPriorityQuotes(data[key], symbols, limit, strict);
+    if (quotes.length === 0) return;
+    hasLiveSnapshot ||= quotes.some((quote) => {
+      const observedAt = quoteObservedAt(quote);
+      if (!observedAt || observedAt.length === 10) return false;
+      const ageMs = now - Date.parse(observedAt);
+      return ageMs >= 0 && ageMs <= 30 * 60_000;
+    });
+    addExcerpt(key, `${label}: ${quotes.map(formatQuoteItem).join(' | ')}`);
+  };
   const requestedSymbols = plan.text.match(/\b(?:aapl|msft|nvda|tsla)\b/g) ?? [];
-  addExcerpt('stocks', summarizePriorityQuotes(data.stocks, 'Chứng khoán và chỉ số',
-    [...requestedSymbols.map((symbol) => symbol.toUpperCase()), ...STOCK_SYMBOLS], 5));
+  addQuotes('stocks', 'Chứng khoán và chỉ số',
+    [...requestedSymbols.map((symbol) => symbol.toUpperCase()), ...STOCK_SYMBOLS], 5);
 
   const commoditySymbols = [
     ...plan.fxPairs.map((pair) => `${pair}=X`),
@@ -367,13 +378,11 @@ async function buildSystemContext(clientHeadlines, plan, now, signal) {
     ...(/\bbrent\b/.test(plan.text) ? ['BZ=F'] : []),
     ...plan.topics.flatMap(({ symbols }) => symbols ?? []),
   ];
-  addExcerpt('commodities', summarizePriorityQuotes(
-    data.commodities,
-    'Báo giá hàng hoá và Spot FX (dữ liệu cache)',
+  addQuotes('commodities', 'Báo giá hàng hoá và Spot FX (dữ liệu cache)',
     commoditySymbols.length > 0 ? commoditySymbols : [...COMMODITY_SYMBOLS, ...PRIMARY_FX_SYMBOLS.slice(0, 3)],
     7,
     commoditySymbols.length > 0,
-  ));
+  );
 
   // 3. Gold Extended + DXY + US10Y correlation drivers
   if (data.goldExtended && typeof data.goldExtended === 'object') {
@@ -398,8 +407,8 @@ async function buildSystemContext(clientHeadlines, plan, now, signal) {
 
   // 4. Crypto + BTC ETF Flows
   const explicitCrypto = CRYPTO_SYMBOLS.filter((symbol) => plan.text.includes(symbol.toLowerCase()));
-  addExcerpt('crypto', summarizePriorityQuotes(data.crypto, 'Tiền mã hoá',
-    [...explicitCrypto, ...CRYPTO_SYMBOLS, 'BITCOIN', 'ETHEREUM', 'SOLANA'], 5));
+  addQuotes('crypto', 'Tiền mã hoá',
+    [...explicitCrypto, ...CRYPTO_SYMBOLS, 'BITCOIN', 'ETHEREUM', 'SOLANA'], 5);
   if (data.etfFlows?.summary) {
     const sm = data.etfFlows.summary;
     addExcerpt('etfFlows', `Dòng vốn BTC Spot ETF: hướng=${sm.netDirection || 'N/A'}, tổng ước tính=${sm.totalEstFlow ?? 'N/A'} (inflow=${sm.inflowCount ?? 'N/A'}, outflow=${sm.outflowCount ?? 'N/A'})`);
@@ -554,6 +563,7 @@ async function buildSystemContext(clientHeadlines, plan, now, signal) {
     excerpts,
     resolvedHeadlines,
     snapshotSources,
+    hasLiveSnapshot,
     snapshotStatus: snapshotSources === 0 ? 'unavailable' : snapshotSources < plan.sourceNames.size ? 'partial' : 'available',
   };
 }
@@ -644,6 +654,7 @@ function buildModelMessages(history, context, dashboardSummary, now) {
       snapshotExcerpts: context.excerpts.map(({ source, observedAt, snapshotAt, summary }) =>
         ({ source, observedAt, snapshotAt, summary })),
       marketSnapshotStatus: context.snapshotStatus,
+      hasLiveSnapshot: context.hasLiveSnapshot,
       headlines: context.resolvedHeadlines,
     },
   });
@@ -778,7 +789,7 @@ export default async function handler(req, ctx) {
       model: reply?.model ?? null,
       replyMode: reply ? 'model' : 'snapshot',
       contextHeadlines: context.resolvedHeadlines.length,
-      hasLiveSnapshot: context.snapshotSources > 0,
+      hasLiveSnapshot: context.hasLiveSnapshot,
       snapshotSources: context.snapshotSources,
       snapshotStatus: context.snapshotStatus,
       timestamp: new Date().toISOString(),

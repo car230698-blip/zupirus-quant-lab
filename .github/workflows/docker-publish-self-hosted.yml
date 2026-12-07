@@ -1,45 +1,8 @@
 name: Publish self-hosted Docker images
 
-# docker-publish.yml publishes ghcr.io/koala73/worldmonitor from
-# docker/Dockerfile — a frontend-only nginx image pointed at the hosted
-# api.worldmonitor.app backend. It is not the image docker-compose.yml's
-# self-hosting stack builds.
-#
-# This workflow publishes the three images that stack needs, built from the
-# same Dockerfiles docker-compose.yml builds locally:
-#   worldmonitor-selfhosted -> Dockerfile (nginx + the bundled Node API sidecar)
-#   worldmonitor-ais-relay  -> Dockerfile.relay
-#   worldmonitor-redis-rest -> docker/Dockerfile.redis-rest
-# so self-hosting with docker-compose.yml can pull instead of building.
-#
-# Two kinds of run, tagged differently on purpose:
-#   - A release tag (a person publishes it, or build-desktop.yml dispatches the
-#     one it publishes itself) cuts the version tags and, unless it is a
-#     pre-release, moves `latest`.
-#   - A push to main, the daily cron and a dispatch against main move `main`
-#     and publish `sha-<commit>`.
-#
-# `main` exists because the compose file and scripts/install.sh come from a
-# clone of main. docker-compose.yml defaults WM_IMAGE_TAG to `main`, so the
-# images a fresh clone pulls were built from the same tree as the compose file
-# that starts them. Pulling the last release under a newer compose file is the
-# version skew that file would otherwise invite (the compose environment and
-# the sidecar change together, e.g. #10006). Pin a release with WM_IMAGE_TAG.
-#
-# build-desktop.yml publishes the release with GITHUB_TOKEN, which raises no
-# `release` event for other workflows, so it dispatches this workflow on the
-# release tag instead (workflow_dispatch is exempt).
-#
-# /!\ GHCR creates a package private on its first push. After the first run
-# publishes each of the three packages, a maintainer must set it to public
-# (package settings > Change visibility) or an anonymous `docker compose pull`
-# gets 401 and the installer falls back to building from source. The workflow
-# cannot do this with GITHUB_TOKEN.
-#
-# /!\ Like every scheduled workflow, the cron runs on the default branch only,
-# and GitHub disables scheduled workflows in a public repository after 60 days
-# without activity. The push trigger is immune to that, and the failure issue
-# below reports a run that fails; a run that never happens raises no alarm.
+# Builds and smoke-tests the same three Dockerfiles as docker-compose.yml:
+# Dockerfile, Dockerfile.relay and docker/Dockerfile.redis-rest.
+# Publication is restricted to the repository configured by the job guards.
 
 on:
   release:
@@ -58,12 +21,10 @@ on:
       - 'docker-compose.yml'
       - '.github/workflows/docker-publish-self-hosted.yml'
   schedule:
-    # Daily at 02:41 UTC: off the hour, and clear of docker-publish.yml's
-    # 02:19 slot so the two multi-arch builds do not start together.
     - cron: '41 2 * * *'
   workflow_dispatch:
 
-# Same rule as docker-publish.yml: main's own triggers share one group so
+# Main's own triggers share one group so
 # several merges collapse to the run in progress plus the newest pending one;
 # every other ref gets a group of its own so a release or a tag-repair dispatch
 # is never evicted by the next merge. cancel-in-progress stays false because
@@ -217,7 +178,7 @@ jobs:
           cache-to: type=gha,mode=max,scope=${{ matrix.image }}
 
   # A separate job so a timeout (the job ends `cancelled`, not `failed`) is
-  # visible too; see docker-publish.yml for the reasoning.
+  # visible too.
   report-failure:
     needs: docker
     if: >-

@@ -97,7 +97,7 @@ async function fetchCryptoQuotes() {
       name: meta?.name || id,
       symbol: meta?.symbol || id.toUpperCase(),
       price: coin.current_price ?? 0,
-      change: coin.price_change_percentage_24h ?? 0,
+      change: coin.price_change_percentage_24h ?? null,
       sparkline,
       priceSource,
       ...(Number.isFinite(priceAt) ? { priceAt } : {}),

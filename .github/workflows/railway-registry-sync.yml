@@ -93,6 +93,11 @@ jobs:
             echo "::error::Configure RAILWAY_PROJECT_ID, RAILWAY_RECONCILE_DEPLOY_TOKEN_V2 and RAILWAY_PRODUCTION_VIEWER_API_TOKEN before syncing Railway."
             exit 1
           else
+            fleet_repository="$(node -p "require('./scripts/railway-native-autodeploy-fleet.json').repository")"
+            if [[ "$fleet_repository" != "$GITHUB_REPOSITORY" ]]; then
+              echo "::error::The checked-in Railway fleet must target this GitHub repository before live sync."
+              exit 1
+            fi
             echo "ready=true" >> "$GITHUB_OUTPUT"
           fi
 

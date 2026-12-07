@@ -4526,7 +4526,7 @@ async function seedCryptoQuotes() {
     const priceAt = Date.parse(coin.last_updated);
     quotes.push({
       name: meta?.name || id, symbol: meta?.symbol || id.toUpperCase(), price: coin.current_price ?? 0,
-      change: coin.price_change_percentage_24h ?? 0, sparkline: prices && prices.length > 24 ? prices.slice(-48) : (prices || []),
+      change: coin.price_change_percentage_24h ?? null, sparkline: prices && prices.length > 24 ? prices.slice(-48) : (prices || []),
       priceSource, ...(Number.isFinite(priceAt) ? { priceAt } : {}),
     });
   }

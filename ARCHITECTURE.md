@@ -40,6 +40,7 @@ Hướng dẫn Docker nằm trong [SELF_HOSTING.md](SELF_HOSTING.md). Node.js si
 - `scripts/ais-relay.cjs` và các seeder trong `scripts/` phụ trách ghi dữ liệu nền.
 - `/api/sidecar-health` xác nhận dịch vụ Node.js của bản Docker đang phản hồi. Mức độ sẵn sàng của dữ liệu phụ thuộc nguồn và cache.
 - `middleware.ts` và `vercel.json` quản lý các đường dẫn và phản hồi trên bản Vercel. Cấu hình Nginx của ảnh tự triển khai nằm trong `docker/`.
+- Docker Compose chạy bộ cập nhật lịch kinh tế sau khi Redis REST khởi động. Bộ cập nhật chạy mỗi 12 giờ và thử lại sau 15 phút nếu gặp lỗi. Có thể đặt `FRED_API_KEY` để bổ sung các kỳ công bố và số liệu Mỹ.
 
 ## 5. Kiểm thử
 
@@ -61,7 +62,7 @@ Hướng dẫn Docker nằm trong [SELF_HOSTING.md](SELF_HOSTING.md). Node.js si
 | `lint-code.yml`, `typecheck.yml`, `security-audit.yml` | Lint, hợp đồng, kiểu dữ liệu và kiểm tra phụ thuộc |
 | `deploy-gate.yml` | Tổng hợp các kiểm tra bắt buộc theo commit |
 | `docker-publish-self-hosted.yml` | Build các ảnh Docker và thử các đường dẫn web trong container |
-| `railway-registry-sync.yml` | Kiểm tra registry và cấu hình đội dịch vụ, sau đó đồng bộ và xác minh nếu đã cấu hình Railway |
+| `railway-registry-sync.yml` | Kiểm tra registry. Đồng bộ trực tiếp cần dự án Railway, quyền truy cập và danh sách dịch vụ trỏ về repo này |
 
 ## 7. Cấu trúc kho
 

@@ -233,7 +233,7 @@ export class MarketPulseBar {
       const data = await response.json() as PulseData;
       if (signal?.aborted) return;
       if (!Array.isArray(data.tickers)) throw new Error('Invalid market pulse response');
-      this.unavailable = data.status === 'unavailable';
+      this.unavailable = data.status === 'unavailable' && data.calendarStatus !== 'ok';
       if (!this.unavailable || !this.data) this.data = data;
     } catch {
       if (signal?.aborted) return;

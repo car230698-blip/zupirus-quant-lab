@@ -180,6 +180,7 @@ COPY scripts/shared/compare-and-delete-script.cjs ./scripts/shared/compare-and-d
 COPY scripts/shared/news-digest-editions.json ./scripts/shared/news-digest-editions.json
 COPY scripts/shared/news-digest-warm-cells.json ./scripts/shared/news-digest-warm-cells.json
 COPY scripts/_seed-utils.mjs ./scripts/_seed-utils.mjs
+COPY scripts/seed-economic-calendar.mjs scripts/_econ-actuals.mjs ./scripts/
 COPY scripts/_env-file.mjs ./scripts/_env-file.mjs
 # _seed-envelope-source.mjs and _seed-contract.mjs are transitively imported
 # by _seed-utils.mjs (lines 9-10) and by seed-chokepoint-flows.mjs /

@@ -72,7 +72,7 @@
     "inventory:facts": "node scripts/generate-inventory-facts.mjs",
     "inventory:facts:check": "node scripts/generate-inventory-facts.mjs --check",
     "docs:stats": "npm run inventory:facts",
-    "docs:check": "node scripts/docs-stats.mjs --check",
+    "docs:check": "npm run lint:md",
     "entitlement:crosswalk": "node scripts/generate-entitlement-crosswalk.mjs",
     "entitlement:crosswalk:check": "node scripts/generate-entitlement-crosswalk.mjs --check",
     "scorecard:edge-mirrors": "node scripts/generate-scorecard-edge-mirrors.mjs",

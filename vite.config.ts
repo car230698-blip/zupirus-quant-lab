@@ -315,6 +315,35 @@ function htmlVariantPlugin(activeMeta: VariantMeta, activeVariant: string, isDes
         .replace(/"description": "Real-time global intelligence dashboard with live news, markets, military tracking, infrastructure monitoring, and geopolitical data."/, `"description": "${activeMeta.description}"`)
         .replace(/"featureList": \[[\s\S]*?\]/, `"featureList": ${JSON.stringify(activeMeta.features, null, 8).replace(/\n/g, '\n      ')}`);
 
+      if (activeVariant === 'finance' && basename(ctx.filename) === 'index.html') {
+        const appData = {
+          '@context': 'https://schema.org',
+          '@type': 'WebApplication',
+          name: activeMeta.siteName,
+          url: activeMeta.url,
+          description: activeMeta.description,
+          applicationCategory: 'FinanceApplication',
+          operatingSystem: 'Web',
+          featureList: activeMeta.features,
+        };
+        result = result
+          .replace(/(<link rel="alternate" hreflang="[^"]+" href=")[^"]+/g, `$1${activeMeta.url}`)
+          .replace(/    <meta name="author"[^>]*>\n/, '')
+          .replaceAll('https://www.worldmonitor.app/favico/og-image.png', new URL('/favico/og-image.png', activeMeta.url).href)
+          .replace(/(<meta property="og:image:alt" content=")[^"]+/, `$1${activeMeta.siteName} market dashboard`)
+          .replace(/<script type="application\/ld\+json"[^>]*>[\s\S]*?<\/script>/g, () => '')
+          .replace('</head>', `<script type="application/ld+json" nonce="wm-static-bootstrap">${JSON.stringify(appData)}</script>\n  </head>`)
+          .replace(/(<h1 class="app-heading">)[^<]+/, `$1${activeMeta.siteName}`)
+          .replace(/(<section class="app-seo-summary">)[\s\S]*?(<\/section>)/, `$1<p>${activeMeta.description}</p>$2`)
+          .replace(/<main id="dashboard-noscript"[\s\S]*?<\/main>/, `<main id="dashboard-noscript" class="dashboard-noscript">
+        <h2>${activeMeta.siteName}</h2>
+        <p>Enable JavaScript to open the dashboard.</p>
+        <p><a href="/home.md">Read about Zupirus Finance Monitor</a></p>
+      </main>`)
+          .replace('World Monitor dashboard loading', `${activeMeta.siteName} dashboard loading`)
+          .replace('<span>World Monitor</span>', `<span>${activeMeta.siteName}</span>`);
+      }
+
       // Theme-color meta — warm cream for happy variant
       if (activeVariant === 'happy') {
         result = result.replace(
@@ -1229,7 +1258,7 @@ export default defineConfig(({ mode, command }) => {
           theme_color: '#0a0f0a',
           background_color: '#0a0f0a',
           categories: activeMeta.categories,
-          screenshots: [
+          screenshots: activeVariant === 'finance' ? undefined : [
             {
               src: '/pwa/dashboard-wide.jpg',
               sizes: '1440x900',
@@ -1248,7 +1277,7 @@ export default defineConfig(({ mode, command }) => {
           shortcuts: [
             {
               name: 'Dashboard',
-              description: 'Open the live global intelligence dashboard',
+              description: activeVariant === 'finance' ? 'Open the market dashboard' : 'Open the live global intelligence dashboard',
               url: '/dashboard',
               icons: [{ src: '/favico/android-chrome-96x96.png', sizes: '96x96', type: 'image/png' }],
             },
