@@ -54,8 +54,8 @@ type NoticeKind = 'cap' | 'options' | 'team' | 'focus';
 export interface TabAddLock {
   /** Copy for the anchored notice — same shape as the export gate's. */
   copy: GateCopy;
-  /** Resolved gate action (auth modal, pricing page, billing portal). */
-  onAction: () => void;
+  /** Resolved gate action, absent when the notice can only be dismissed. */
+  onAction?: () => void;
 }
 
 /**
@@ -66,14 +66,14 @@ export interface TabAddLock {
  * more") because it fires at every rung of the ladder: 3 → Pro, 10 → Pro
  * Business, 25 → Enterprise.
  */
-export function tabCapGateCopy(reason: PanelGateReason, cap: number): GateCopy {
+export function tabCapGateCopy(reason: PanelGateReason, cap: number, canSignIn: boolean): GateCopy {
   const billing = billingAwareGateCopy(reason);
   if (billing) return billing;
   if (reason === PanelGateReason.ANONYMOUS) {
     return {
       icon: lockSvg,
-      desc: t('components.tabCap.signedOutDesc', { cap: String(cap) }),
-      cta: t('premium.signIn'),
+      desc: t(canSignIn ? 'components.tabCap.signedOutDesc' : 'components.tabCap.upgradeDesc', { cap: String(cap) }),
+      cta: t(canSignIn ? 'premium.signIn' : 'common.close'),
     };
   }
   return {
@@ -261,27 +261,26 @@ export class PanelTabBar {
     this.openGateNotice('focus', copy, onAction);
   }
 
-  private openGateNotice(kind: 'cap' | 'focus', copy: GateCopy, onAction: () => void): void {
-    const lock = { copy, onAction };
+  private openGateNotice(kind: 'cap' | 'focus', copy: GateCopy, onAction?: () => void): void {
     const icon = document.createElement('div');
     icon.className = 'tab-cap-notice-icon';
-    setTrustedHtml(icon, trustedHtml(lock.copy.icon, 'static inline icon markup'));
+    setTrustedHtml(icon, trustedHtml(copy.icon, 'static inline icon markup'));
 
     const desc = document.createElement('p');
     desc.className = 'tab-cap-notice-desc';
     desc.id = 'tab-cap-notice-desc';
-    desc.textContent = lock.copy.desc;
+    desc.textContent = copy.desc;
 
     const cta = document.createElement('button');
     cta.type = 'button';
     cta.className = 'tab-cap-notice-cta';
-    cta.textContent = lock.copy.cta;
+    cta.textContent = copy.cta;
     // The reason travels with the focused button, so a screen-reader user who
     // clicks a locked "+" or Focus hears why before the CTA name.
     cta.setAttribute('aria-describedby', desc.id);
     cta.addEventListener('click', () => {
-      this.closeNotice();
-      lock.onAction();
+      this.closeNotice(!onAction);
+      onAction?.();
     });
 
     const notice = document.createElement('div');

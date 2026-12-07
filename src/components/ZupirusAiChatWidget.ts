@@ -1,5 +1,6 @@
 import { escapeHtml } from '@/utils/sanitize';
 import { setTrustedHtml, trustedHtml } from '@/utils/dom-utils';
+import { declareOverlay } from '@/utils/open-modal';
 import { safeStorageGet, safeStorageSet } from '@/utils/safe-storage';
 import { toApiUrl } from '@/services/runtime';
 import { combineAbortSignals, createTimeoutSignal } from '@/services/timeout-signal';
@@ -520,6 +521,8 @@ export class ZupirusAiChatWidget {
         'ZupirusAiChatWidget drawer',
       ),
     );
+    const card = this.root.querySelector('.zupirus-chat-card');
+    if (card) declareOverlay(card, { reload: 'blocking' });
     if (caret) {
       const nextInput = this.root.querySelector<HTMLTextAreaElement>('[data-zchat-input]');
       nextInput?.focus();

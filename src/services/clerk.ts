@@ -13,7 +13,7 @@
  *   2. User interaction — `openSignIn`/`openSignUp`/`mountUserButton` force
  *      an immediate load on first call.
  *   3. Anything that needs a JWT — `getClerkToken()` forces an immediate
- *      load via `initClerk()` (the mcp-grant page also uses this directly).
+ *      load via `initClerk()`.
  *
  * `subscribeClerk()` queues callbacks issued before the SDK is loaded so
  * `subscribeAuthState()` keeps working across the deferred-load window —
@@ -42,7 +42,7 @@ type ClerkInstance = Clerk;
 type ClerkSession = NonNullable<ClerkInstance['session']>;
 
 function readPublishableKey(): string | undefined {
-  // The dashboard is public. Only the standalone MCP consent page opts in.
+  // Clerk only loads on documents that explicitly opt in.
   if (typeof document === 'undefined' || !document.documentElement.hasAttribute('data-clerk-auth')) {
     return undefined;
   }
@@ -307,7 +307,7 @@ function loadClerkUmd(publishableKey: string): Promise<void> {
 
 /**
  * Force Clerk to load now. Call when the SDK is required synchronously
- * (mcp-grant page bootstrap, getClerkToken on first authenticated request).
+ * (for example, getClerkToken on the first authenticated request).
  * Idempotent — repeated calls return the same in-flight promise.
  */
 /**

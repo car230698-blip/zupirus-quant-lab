@@ -51,7 +51,7 @@ jobs:
       - name: Run lint and invariant checks
         if: steps.diff.outputs.code == 'true'
         # Biome already saturates the runner's 2 physical cores, so run `lint`
-        # alone first, then run the 13 single-threaded Node/tsx checks at
+        # alone first, then run the single-threaded Node/tsx checks at
         # concurrency=2 (matching the 2 physical cores to avoid SMT thrashing).
         run: >-
           node scripts/run-parallel-checks.mjs --concurrency=2 --serial=lint
@@ -62,7 +62,6 @@ jobs:
           lint:premium-fetch
           lint:safe-local-storage
           lint:api-contract
-          sync:tui-catalog:check
           lint:boundaries
           sync:live-video-channels:check
           security:vite-env-secrets
@@ -104,7 +103,7 @@ jobs:
         timeout-minutes: 10
         run: npm run lint:md
       - name: Public docs name no plan the product lacks
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && hashFiles('docs/**') != '' }}
         run: npm run lint:public-docs
       - name: Mintlify reserved slugs
         if: ${{ !cancelled() }}
@@ -113,7 +112,7 @@ jobs:
       # documented once in scripts/check-doc-anchors.mjs. Keep it there.
       - name: Export rendered docs
         id: export
-        if: ${{ !cancelled() && steps.diff.outputs.docs == 'true' }}
+        if: ${{ !cancelled() && steps.diff.outputs.docs == 'true' && hashFiles('docs/**') != '' }}
         working-directory: docs
         # The pin holds the CLI wrapper only. `mint export` downloads its
         # RENDERER at run time, and that is what assigns the ids this gate

@@ -55,6 +55,37 @@ test('Finance calendar distinguishes a source outage from an empty schedule', as
   await expect(page.getByText('Chưa có sự kiện sắp tới')).toBeVisible();
 });
 
+test('Finance guests can dismiss the dashboard tab limit without signing in', async ({ page, baseURL }) => {
+  await page.addInitScript(() => {
+    const tabs = ['tab-1', 'tab-2', 'tab-3'].map((id) => ({
+      id, name: id, panelSettings: {}, panelOrder: [], bottomSet: [],
+    }));
+    localStorage.setItem('wm_show_panels', '1');
+    localStorage.setItem('worldmonitor-tabs-v1:finance', JSON.stringify({ activeTabId: tabs[0]!.id, tabs }));
+  });
+  await page.route('**/*', async (route) => {
+    const url = new URL(route.request().url());
+    if (url.origin !== baseURL) return route.abort();
+    if (url.pathname === '/api/product-catalog') {
+      return route.fulfill({ json: { tiers: [{ id: 'pro_business' }] } });
+    }
+    if (url.pathname.startsWith('/api/')) return route.fulfill({ status: 503, json: {} });
+    return route.continue();
+  });
+
+  await page.goto('/dashboard');
+  const addTab = page.locator('.dashboard-tab-add');
+  await expect(addTab).toHaveAccessibleName(/locked/i);
+  await addTab.click();
+  const notice = page.locator('.tab-cap-notice');
+  await expect(notice).toContainText('limit of 3 dashboard tabs');
+  await expect(notice.getByRole('button', { name: 'Sign in' })).toHaveCount(0);
+  await notice.getByRole('button', { name: 'Close' }).click();
+  await expect(notice).toHaveCount(0);
+  await expect(addTab).toBeFocused();
+  await expect(page.locator('.dashboard-tablist [role="tab"]')).toHaveCount(3);
+});
+
 for (const viewport of [{ width: 1440, height: 900 }, { width: 390, height: 844 }]) {
   test(`Finance navigation and AI at ${viewport.width} × ${viewport.height}`, async ({ page, baseURL }) => {
     await page.setViewportSize(viewport);
@@ -134,6 +165,7 @@ for (const viewport of [{ width: 1440, height: 900 }, { width: 390, height: 844 
     await expect(page.getByText('Nguồn kiểm thử', { exact: false }).last()).toBeVisible();
     await openPanel.click();
     await expect(drawer).toBeVisible();
+    await expect(drawer).toHaveAttribute('data-reload-policy', 'blocking');
     await page.locator('[data-qdrawer-close]').click();
     await expect(drawer).toBeHidden();
 
@@ -145,6 +177,7 @@ for (const viewport of [{ width: 1440, height: 900 }, { width: 390, height: 844 
     await map.click();
 
     await page.locator('[data-zchat-toggle]').click();
+    await expect(page.locator('.zupirus-chat-card')).toHaveAttribute('data-reload-policy', 'blocking');
     await page.locator('[data-zchat-input]').fill('Phân tích vàng');
     await page.locator('[data-zchat-send]').click();
     const suggestion = page.locator('[data-zchat-act-msg]').first();

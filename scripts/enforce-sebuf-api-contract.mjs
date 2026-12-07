@@ -280,6 +280,8 @@ for (const absolute of candidateFiles) {
 
 // --- Bidirectional check: every generated service has a gateway ---
 
+const unpublishedGeneratedServices = new Set(manifest.unpublishedGeneratedServices ?? []);
+
 if (existsSync(GEN_SERVER_DIR)) {
   for (const domainDir of readdirSync(GEN_SERVER_DIR, { withFileTypes: true })) {
     if (!domainDir.isDirectory()) continue;
@@ -296,7 +298,7 @@ if (existsSync(GEN_SERVER_DIR)) {
       if (!existsSync(serviceServer)) continue;
       const key = `${snakeDomain}/${versionDir.name}`;
       seenGeneratedServices.add(key);
-      if (!seenGatewayDomains.has(key) && !DEFERRED_GENERATED_SERVICES.has(key)) {
+      if (!seenGatewayDomains.has(key) && !DEFERRED_GENERATED_SERVICES.has(key) && !unpublishedGeneratedServices.has(key)) {
         const kebabDomain = snakeDomain.replace(/_/g, '-');
         violation(
           relative(ROOT, serviceServer),
@@ -320,9 +322,19 @@ for (const deferredViolation of collectDeferredServiceViolations({
   violation(deferredViolation.file, deferredViolation.message, deferredViolation.remedy);
 }
 
+for (const key of unpublishedGeneratedServices) {
+  if (seenGatewayDomains.has(key) || !seenGeneratedServices.has(key)) {
+    violation(
+      MANIFEST_PATH,
+      `unpublished generated service ${key} has a gateway or no longer exists`,
+      'Remove the service from unpublishedGeneratedServices to keep the registry current.',
+    );
+  }
+}
+
 // --- Proto query-param implementation guard ---
 
-const queryParamContract = collectQueryParamContractViolations(ROOT);
+const queryParamContract = collectQueryParamContractViolations(ROOT, { unpublishedGeneratedServices });
 for (const v of queryParamContract.violations) {
   violation(v.file, v.message, v.remedy);
 }

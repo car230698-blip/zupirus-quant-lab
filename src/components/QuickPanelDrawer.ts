@@ -1,5 +1,6 @@
 import { escapeHtml } from '@/utils/sanitize';
 import { setTrustedHtml, trustedHtml } from '@/utils/dom-utils';
+import { declareOverlay } from '@/utils/open-modal';
 import type { Panel } from './Panel';
 
 export interface QuickToolItem {
@@ -49,6 +50,8 @@ export class QuickPanelDrawer {
     this.drawerEl = document.createElement('div');
     this.drawerEl.className = 'zupirus-quick-drawer';
     this.drawerEl.setAttribute('role', 'dialog');
+    // Mounted panels can hold unsaved inputs, such as scenario severity.
+    declareOverlay(this.drawerEl, { reload: 'blocking' });
     this.drawerEl.setAttribute('aria-labelledby', 'zupirus-quick-drawer-title');
     this.drawerEl.hidden = true;
 

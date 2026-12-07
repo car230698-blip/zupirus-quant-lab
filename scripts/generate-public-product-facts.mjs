@@ -382,7 +382,6 @@ const RESTATED_FACT_PHRASES = new Map([
   ['public/llms.txt', [{ pattern: /\b\d+ crisis trackers\b/g, occurrences: 1, keys: ['crisisTrackers'] }]],
   ['blog-site/src/content/blog/what-is-worldmonitor-real-time-global-intelligence.md', [PROVIDERS_ACROSS_HOSTS]],
   ['api/oauth/authorize.js', [CONSENT_PROVIDERS]],
-  ['mcp-grant.html', [CONSENT_PROVIDERS]],
 ]);
 const RESTATED_FACT_VALUES = {
   ...facts.depthProofStats,

@@ -1,7 +1,7 @@
 #!/usr/bin/env -S npx tsx
 /**
  * Validates every key in ENDPOINT_RATE_POLICIES (server/_shared/rate-limit.ts)
- * is a real gateway route by checking the OpenAPI specs generated from protos.
+ * is a real gateway route by checking the service metadata generated from protos.
  * Catches rename-drift that causes policies to become dead code (the
  * sanctions-entity-search review finding — the policy key was
  * `/api/sanctions/v1/lookup-entity` but the proto RPC generates path
@@ -29,7 +29,7 @@
  *     to inherit the fail-open fallback (each with a justification).
  *
  * #4676 (systemic guardrail): enumerate EVERY non-GET (post/put/patch/delete)
- * route from the generated OpenAPI metadata and require each to be either
+ * route from the generated service metadata and require each to be either
  * covered by ENDPOINT_RATE_POLICIES or explicitly listed in
  * RATE_LIMIT_MUTATION_FALLBACK_EXEMPT. Previously the audit only checked
  * registry internal consistency, so an expensive/mutation route omitted from
@@ -44,10 +44,10 @@ import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { dirname, join, normalize, relative } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import ts from 'typescript';
-import { parse as parseYaml } from 'yaml';
 
 const ROOT = new URL('..', import.meta.url).pathname;
-const OPENAPI_DIR = join(ROOT, 'docs/api');
+const GENERATED_SERVICES = join(ROOT, 'src/generated/server/worldmonitor');
+const ROUTE_METHODS = new Set(['get', 'post', 'put', 'patch', 'delete']);
 const RATE_LIMIT_SRC = join(ROOT, 'server/_shared/rate-limit.ts');
 const API_EXCEPTIONS = join(ROOT, 'api/api-route-exceptions.json');
 const RUNTIME_RATE_LIMIT_DIRS = ['server', 'api'].map((dir) => join(ROOT, dir));
@@ -81,36 +81,36 @@ async function extractRateLimitPolicyModule() {
   return mod;
 }
 
-function extractRoutesFromOpenApi() {
-  // Parse the OpenAPI YAML rather than regex-scrape for top-level `paths:`
-  // keys — the earlier `/^\s{4}(\/api\/[^\s:]+):/gm` hard-coded 4-space
-  // indent, so any YAML formatter change (2-space indent, flow style, line
-  // folding) would silently drop routes and let policy-drift slip through
-  // (#3287 greptile nit 3).
+function extractGeneratedRoutes() {
   const routes = new Map();
-  const files = readdirSync(OPENAPI_DIR).filter((f) => f.endsWith('.openapi.yaml'));
-  for (const file of files) {
-    const doc = parseYaml(readFileSync(join(OPENAPI_DIR, file), 'utf8'));
-    const paths = doc?.paths;
-    if (!paths || typeof paths !== 'object') continue;
-    for (const [route, operations] of Object.entries(paths)) {
-      if (!route.startsWith('/api/') || !operations || typeof operations !== 'object') continue;
-      routes.set(
-        route,
-        new Set(
-          Object.keys(operations)
-            .map((method) => method.toLowerCase())
-            .filter((method) => ['get', 'post', 'put', 'patch', 'delete'].includes(method)),
-        ),
-      );
-    }
+  for (const file of listRuntimeSourceFiles(GENERATED_SERVICES)) {
+    if (!file.endsWith('/service_server.ts')) continue;
+    const visit = (node) => {
+      if (ts.isObjectLiteralExpression(node)) {
+        const strings = new Map();
+        for (const property of node.properties) {
+          if (!ts.isPropertyAssignment(property)) continue;
+          if (!ts.isIdentifier(property.name) && !ts.isStringLiteral(property.name)) continue;
+          if (ts.isStringLiteral(property.initializer)) strings.set(property.name.text, property.initializer.text);
+        }
+        const route = strings.get('path');
+        const method = strings.get('method')?.toLowerCase();
+        if (route?.startsWith('/api/') && ROUTE_METHODS.has(method)) {
+          if (!routes.has(route)) routes.set(route, new Set());
+          routes.get(route).add(method);
+        }
+      }
+      ts.forEachChild(node, visit);
+    };
+    visit(parseSource(file));
   }
+  if (routes.size === 0) throw new Error('No generated gateway routes found.');
   return routes;
 }
 
 function extractEdgeFunctionRoutes() {
   // Top-level Vercel Edge Functions registered as non-proto exceptions in
-  // api/api-route-exceptions.json don't appear in docs/api/*.openapi.yaml
+  // api/api-route-exceptions.json don't appear in generated service metadata
   // (no proto → no generated path). They can still register a rate-limit
   // policy that's enforced in-handler via `checkScopedRateLimit` — most
   // notably /api/mcp-proxy (PR #3821 / #3805 review). Convert each exception
@@ -208,9 +208,6 @@ export const ADMISSION_PRIMITIVES = new Set([
 // the limit otherwise.
 export const ADMISSION_DELEGATES = {
   createRelayHandler: 'api/_relay.js',
-  applyPerMinuteLimit: 'api/mcp/auth.ts',
-  applyAnonDiscoveryLimit: 'api/mcp/auth.ts',
-  applyFreeTierLimit: 'api/mcp/auth.ts',
 };
 
 function parseSource(file) {
@@ -466,7 +463,7 @@ async function main() {
   const failClosedRequired = Object.keys(rateLimitPolicyModule.FAIL_CLOSED_ENDPOINT_RATE_POLICY_REQUIRED);
   const globalFallbackReadRoutes = Object.keys(rateLimitPolicyModule.GLOBAL_RATE_LIMIT_FALLBACK_READ_ROUTES);
   const mutationFallbackExempt = Object.keys(rateLimitPolicyModule.RATE_LIMIT_MUTATION_FALLBACK_EXEMPT);
-  const gatewayRoutes = extractRoutesFromOpenApi();
+  const gatewayRoutes = extractGeneratedRoutes();
   const edgeRoutes = extractEdgeFunctionRoutes();
   const gatewayRoutePaths = new Set(gatewayRoutes.keys());
   const missing = keys.filter((k) => !gatewayRoutePaths.has(k) && !edgeRoutes.has(k));
@@ -477,12 +474,12 @@ async function main() {
       console.error(`  - ${key}`);
     }
     console.error('\nEach key must be either:');
-    console.error('  (a) a proto-generated RPC path that appears in docs/api/<Service>.openapi.yaml');
+    console.error('  (a) a proto-generated RPC path that appears in the generated service_server.ts');
     console.error('      (gateway-enforced via checkEndpointRateLimit), OR');
     console.error('  (b) a top-level Vercel Edge Function registered in');
     console.error('      api/api-route-exceptions.json (enforced in-handler via checkScopedRateLimit).');
     console.error('\nChecklist:');
-    console.error('  1. The key matches the path in docs/api/<Service>.openapi.yaml exactly, OR');
+    console.error('  1. The key matches the path in the generated service_server.ts exactly, OR');
     console.error('     api/<that-key>.ts (or .js) is listed in api/api-route-exceptions.json.');
     console.error('  2. If you renamed the RPC in proto, update the policy key to match.');
     console.error('  3. If the policy is for a non-proto legacy route, remove it once that route is migrated.\n');
@@ -519,7 +516,7 @@ async function main() {
       for (const key of fallbackWithPolicy) console.error(`    - ${key}`);
     }
     if (fallbackMissingRoute.length > 0) {
-      console.error('  Routes that do not appear in generated OpenAPI gateway specs:');
+      console.error('  Routes that do not appear in generated service metadata:');
       for (const key of fallbackMissingRoute) console.error(`    - ${key}`);
     }
     if (fallbackNonGet.length > 0) {

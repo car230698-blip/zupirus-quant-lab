@@ -1,7 +1,6 @@
 import { strict as assert } from 'node:assert';
 import test from 'node:test';
 import handler from './embed.js';
-import { TRUSTED_RETURN_URL_ORIGINS } from '../../convex/payments/returnUrlOrigin.ts';
 
 function makeRequest(query = '') {
   return new Request(`https://worldmonitor.app/api/youtube/embed${query}`);
@@ -129,7 +128,9 @@ test('does not accept wildcard parentOrigin query parameter', async () => {
 
 test('preserves app and local origins for the player and parent', async () => {
   for (const origin of [
-    ...TRUSTED_RETURN_URL_ORIGINS,
+    'https://worldmonitor.app', 'https://www.worldmonitor.app', 'https://app.worldmonitor.app',
+    'https://api.worldmonitor.app', 'https://tech.worldmonitor.app', 'https://finance.worldmonitor.app',
+    'https://commodity.worldmonitor.app', 'https://happy.worldmonitor.app', 'https://energy.worldmonitor.app',
     'http://localhost:3000', 'https://localhost',
     'http://127.0.0.1:46123', 'https://127.0.0.1', 'tauri://localhost',
   ]) {

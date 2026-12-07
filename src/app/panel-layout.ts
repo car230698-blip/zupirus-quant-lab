@@ -165,6 +165,7 @@ import { showToast } from '@/utils';
 import { saveMcpPanel } from '@/services/mcp-store';
 import type { McpPanelSpec } from '@/services/mcp-store';
 import { getAuthState, subscribeAuthState } from '@/services/auth-state';
+import { isClerkAuthEnabled } from '@/services/clerk';
 import type { AuthSession } from '@/services/auth-state';
 import { PanelGateReason, getPanelGateReason, hasPremiumAccess, resolveBillingAwareGateReason, resolveGateAction } from '@/services/panel-gating';
 import { evaluateTabCap, exportLockToGateReason } from '@/services/gates/export';
@@ -3002,9 +3003,12 @@ export class PanelLayoutManager implements AppModule {
       return verdict;
     }
     const reason = exportLockToGateReason(verdict.reason);
+    const canSignIn = isClerkAuthEnabled();
     this.panelTabBar?.setAddLock({
-      copy: tabCapGateCopy(reason, verdict.cap),
-      onAction: resolveGateAction(reason, { openAuthModal: () => this.ctx.authModal?.open() }),
+      copy: tabCapGateCopy(reason, verdict.cap, canSignIn),
+      onAction: reason === PanelGateReason.ANONYMOUS && !canSignIn
+        ? undefined
+        : resolveGateAction(reason, { openAuthModal: () => this.ctx.authModal?.open() }),
     });
     return verdict;
   }

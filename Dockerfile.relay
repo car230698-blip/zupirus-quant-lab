@@ -8,15 +8,6 @@
 # Set AISSTREAM_API_KEY in docker-compose.yml or Railway env.
 # =============================================================================
 
-# Derive inventory metrics from the immutable build context. This stage uses
-# only Node builtins; the relay's production dependency install stays intact.
-# .dockerignore excludes local environment and credential files.
-FROM node:24-alpine@sha256:116b800c3754b440ee0aa3ed2f20f5bf3d99a554bfd9adeea09ea8017f6e85f5 AS inventory-builder
-
-WORKDIR /workspace
-COPY . .
-RUN node scripts/generate-inventory-facts.mjs
-
 FROM node:24-alpine@sha256:116b800c3754b440ee0aa3ed2f20f5bf3d99a554bfd9adeea09ea8017f6e85f5
 
 # curl required by OREF polling (Node.js JA3 fingerprint blocked by Akamai; curl passes)
@@ -188,8 +179,6 @@ COPY scripts/shared/compare-and-delete-script.cjs ./scripts/shared/compare-and-d
 # Edition list for the classify loop, generated from shared/news-catalog.json.
 COPY scripts/shared/news-digest-editions.json ./scripts/shared/news-digest-editions.json
 COPY scripts/shared/news-digest-warm-cells.json ./scripts/shared/news-digest-warm-cells.json
-# A missing inventory artifact fails the image build before relay startup.
-COPY --from=inventory-builder /workspace/scripts/shared/inventory-facts.generated.json ./scripts/shared/inventory-facts.generated.json
 COPY scripts/_seed-utils.mjs ./scripts/_seed-utils.mjs
 COPY scripts/_env-file.mjs ./scripts/_env-file.mjs
 # _seed-envelope-source.mjs and _seed-contract.mjs are transitively imported
@@ -225,11 +214,7 @@ COPY scripts/_country-resolver.mjs ./scripts/_country-resolver.mjs
 COPY scripts/_intel-history-collectors.mjs ./scripts/_intel-history-collectors.mjs
 COPY scripts/_seed-history.mjs ./scripts/_seed-history.mjs
 COPY scripts/lib/intel-history-cost.mjs ./scripts/lib/intel-history-cost.mjs
-COPY scripts/_climate-news-helpers.mjs ./scripts/_climate-news-helpers.mjs
-# Shared single-pass entity decoder imported by seed-climate-news.mjs (and the
-# other seeders migrated in #5436). Same ERR_MODULE_NOT_FOUND risk as above.
 COPY scripts/_html-entities.mjs ./scripts/_html-entities.mjs
-COPY scripts/seed-climate-news.mjs ./scripts/seed-climate-news.mjs
 COPY scripts/seed-chokepoint-flows.mjs ./scripts/seed-chokepoint-flows.mjs
 COPY scripts/seed-ember-electricity.mjs ./scripts/seed-ember-electricity.mjs
 COPY scripts/seed-yield-curve-au.mjs ./scripts/seed-yield-curve-au.mjs

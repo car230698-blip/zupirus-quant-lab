@@ -5,7 +5,7 @@
  * boundary at the documentation publication surface.
  */
 
-import { readdirSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { dirname, extname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -160,6 +160,11 @@ export function inspectDocumentationPublication(docsDir = DOCS_DIR) {
 }
 
 function main() {
+  if (!existsSync(DOCS_DIR)) {
+    if (process.argv.includes('--inventory')) console.log(JSON.stringify({ documents: [], violations: [] }));
+    else console.log('No Mintlify documentation source is present.');
+    return;
+  }
   const publication = inspectDocumentationPublication();
   if (process.argv.includes('--inventory')) {
     console.log(JSON.stringify(publication, null, 2));

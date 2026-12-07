@@ -9685,77 +9685,11 @@ async function startWsbTickersSeedLoop() {
   startBootSeedLoop('WsbTickers', 'seed-meta:intelligence:wsb-tickers', WSB_TICKERS_INTERVAL_MS, seedWsbTickers, e => console.warn('[WsbTickers] Initial seed error:', e?.message || e), e => console.warn('[WsbTickers] Seed error:', e?.message || e));
 }
 
-// ─────────────────────────────────────────────────────────────
-// Climate News Intelligence — delegated to standalone seed script
-// ─────────────────────────────────────────────────────────────
-
-const CLIMATE_NEWS_SEED_INTERVAL_MS = 30 * 60 * 1000;
-const CLIMATE_NEWS_SEED_TIMEOUT_MS = 4 * 60 * 1000;
-const CLIMATE_NEWS_SEED_RETRY_MS = 20 * 60 * 1000;
-const CLIMATE_NEWS_SEED_SCRIPT = path.join(__dirname, 'seed-climate-news.mjs');
-
-let climateNewsSeedInFlight = false;
-let climateNewsRetryTimer = null;
-
 function relayLogScriptOutput(prefix, stream) {
   if (!stream) return;
   const trimmed = String(stream).trim();
   if (!trimmed) return;
   for (const line of trimmed.split('\n')) console.log(`${prefix} ${line}`);
-}
-
-function runClimateNewsSeedScript() {
-  return new Promise((resolve, reject) => {
-    execFile(process.execPath, [CLIMATE_NEWS_SEED_SCRIPT], {
-      env: process.env,
-      timeout: CLIMATE_NEWS_SEED_TIMEOUT_MS,
-      maxBuffer: 1024 * 1024,
-    }, (err, stdout, stderr) => {
-      relayLogScriptOutput('[ClimateNewsSeed]', stdout);
-      if (stderr) {
-        const trimmedErr = String(stderr).trim();
-        if (trimmedErr) {
-          for (const line of trimmedErr.split('\n')) console.warn(`[ClimateNewsSeed] ${line}`);
-        }
-      }
-      if (err) return reject(err);
-      resolve();
-    });
-  });
-}
-
-async function seedClimateNews() {
-  if (climateNewsSeedInFlight) {
-    console.log('[ClimateNewsSeed] Skipped (in-flight)');
-    return;
-  }
-  climateNewsSeedInFlight = true;
-  if (climateNewsRetryTimer) { clearTimeout(climateNewsRetryTimer); climateNewsRetryTimer = null; }
-  const t0 = Date.now();
-  try {
-    await runClimateNewsSeedScript();
-    const durMs = Date.now() - t0;
-    console.log(`[ClimateNewsSeed] Completed in ${(durMs / 1000).toFixed(1)}s`);
-    // Heartbeat: success-only write so the health endpoint can alarm on a
-    // stalled loop before the 90min seed-meta threshold fires. TTL=3x interval
-    // (90min) lets two consecutive cycles miss before the key evaporates.
-    upstashSet('relay:heartbeat:climate-news', { fetchedAt: Date.now(), recordCount: 1, durMs }, 90 * 60).catch(() => {});
-  } catch (e) {
-    const message = e?.killed ? 'timeout' : (e?.message || e);
-    console.warn('[ClimateNewsSeed] Seed error:', message);
-    climateNewsRetryTimer = setTimeout(() => { seedClimateNews().catch(() => {}); }, CLIMATE_NEWS_SEED_RETRY_MS);
-  } finally {
-    climateNewsSeedInFlight = false;
-  }
-}
-
-function startClimateNewsSeedLoop() {
-  if (!UPSTASH_ENABLED) {
-    console.log('[ClimateNewsSeed] Disabled (no Upstash Redis)');
-    return;
-  }
-  console.log(`[ClimateNewsSeed] Seed loop starting (interval ${CLIMATE_NEWS_SEED_INTERVAL_MS / 1000 / 60}min)`);
-  startBootSeedLoop('ClimateNewsSeed', 'relay:heartbeat:climate-news', CLIMATE_NEWS_SEED_INTERVAL_MS, seedClimateNews, (e) => console.warn('[ClimateNewsSeed] Initial seed error:', e?.message || e), (e) => console.warn('[ClimateNewsSeed] Seed error:', e?.message || e));
 }
 
 // ─────────────────────────────────────────────────────────────
@@ -10304,7 +10238,6 @@ const DODO_TIER_CONFIG = GENERATED_PRODUCT_CATALOG.tierConfig;
 const DODO_PUBLIC_TIER_GROUPS = GENERATED_PRODUCT_CATALOG.publicTierGroups;
 const DODO_FALLBACK_PRICES = GENERATED_PRODUCT_CATALOG.fallbackPrices;
 const DODO_PUBLIC_PRODUCT_FACTS = GENERATED_PRODUCT_CATALOG.facts;
-const DODO_PUBLIC_INVENTORY_FACTS = requireShared('inventory-facts.generated.json');
 
 let dodoPriceSeedInFlight = false;
 
@@ -10328,6 +10261,10 @@ async function seedDodoPrices() {
       return;
     }
 
+    // The optional catalog seeder requires real inventory data. A missing
+    // inventory must not stop the market and news relay or overwrite Redis.
+    const inventoryFacts = requireShared('inventory-facts.generated.json');
+    if (!inventoryFacts.capabilities) throw new Error('Product inventory capabilities are missing');
     const baseUrl = DODO_PRICE_ENV === 'live_mode' ? DODO_LIVE_URL : DODO_TEST_URL;
     const prices = {};
     let fetchedCount = 0;
@@ -10389,7 +10326,7 @@ async function seedDodoPrices() {
     const now = Date.now();
     const payload = {
       ...DODO_PUBLIC_PRODUCT_FACTS,
-      capabilities: DODO_PUBLIC_INVENTORY_FACTS.capabilities,
+      capabilities: inventoryFacts.capabilities,
       tiers,
       fetchedAt: now,
       cachedUntil: now + DODO_PRICE_SEED_TTL * 1000,
@@ -17023,7 +16960,6 @@ server.listen(PORT, RELAY_BIND_HOST, () => {
   startShippingStressSeedLoop();
   startSocialVelocitySeedLoop();
   startWsbTickersSeedLoop();
-  startClimateNewsSeedLoop();
   startChokepointFlowsSeedLoop();
   startAuYieldCurveSeedLoop();
   startPizzintSeedLoop();

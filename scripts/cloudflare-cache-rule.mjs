@@ -96,10 +96,8 @@
  *   node scripts/cloudflare-cache-rule.mjs --apply   # idempotent upsert into the zone
  *
  * `--check` and `--apply` need `CLOUDFLARE_API_TOKEN` carrying **Zone > Cache
- * Rules > Edit on worldmonitor.app**. That is NOT the `CLOUDFLARE_API_TOKEN`
- * .github/workflows/deploy-worker.yml uses: that secret is scoped to Workers
- * Scripts:Edit + Workers Routes:Edit (see its header comment) and will fail here.
- * Wiring this into CI means provisioning a separate, cache-rules-scoped token.
+ * Rules > Edit on worldmonitor.app**. A token scoped to Workers scripts and
+ * routes cannot edit cache rules.
  * Locally, `CLOUDFLARE_ALL_ACCESS_TOKEN` is accepted as a fallback because that
  * is what .env.local carries — note it is account-wide, so a mistake here runs
  * with far more Cloudflare authority than the task needs. Set exactly one token;

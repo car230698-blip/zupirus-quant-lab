@@ -558,7 +558,12 @@ async function buildSystemContext(clientHeadlines, plan, now, signal) {
   };
 }
 
-class BodyTooLargeError extends Error {}
+class BodyTooLargeError extends Error {
+  constructor() {
+    super();
+    this.name = 'BodyTooLargeError';
+  }
+}
 
 async function readBoundedJson(source, maxBytes, signal) {
   signal.throwIfAborted();

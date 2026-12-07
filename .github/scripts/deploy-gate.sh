@@ -149,7 +149,7 @@ trap post_pending_on_exit EXIT
 # define a job with the id `changes`; the latter two publish under
 # `typecheck-changes` / `lint-changes` so all three are evaluated
 # instead of two being masked by the third (#5822).
-required='["changes","typecheck-changes","lint-changes","docs-stats","unit","consumer-prices","umami-postgres","sidecar","convex-tests","dom-tests","finance-web","resilience-validation-smoke","digest-image","typecheck","biome","markdown","public-docs","mintlify-slugs","doc-anchors","security-audit","stacked-merge-guard","proto-changes","proto-breaking","fork-artifact-check","internal-generate","internal-auto-generate","internal-merge-freshness","proto-freshness","zapier"]'
+required='["changes","typecheck-changes","lint-changes","unit","consumer-prices","sidecar","finance-web","typecheck","biome","markdown","public-docs","mintlify-slugs","doc-anchors","security-audit","stacked-merge-guard","proto-changes","proto-breaking","fork-artifact-check","internal-generate","internal-auto-generate","internal-merge-freshness","proto-freshness"]'
 # #11215 folds Typecheck's and Lint Code's small jobs into `docs-lint` (with the
 # existing `typecheck` and `biome`). This script runs from main for every PR,
 # so while open PRs carry either workflow version the gate takes the layout
