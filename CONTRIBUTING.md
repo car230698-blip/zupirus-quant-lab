@@ -1,6 +1,6 @@
-# Contributing to World Monitor
+# Contributing to Zupirus Finance
 
-Thank you for your interest in contributing to World Monitor! This project thrives on community contributions — whether it's code, data sources, documentation, or bug reports.
+This guide covers development, verification, and delivery for Zupirus Finance.
 
 ## Table of Contents
 
@@ -21,142 +21,35 @@ Thank you for your interest in contributing to World Monitor! This project thriv
 
 ## Architecture Overview
 
-World Monitor is a real-time OSINT dashboard built with **Vanilla TypeScript** (no UI framework), **MapLibre GL + deck.gl** for map rendering, and a custom Proto-first RPC framework called **Sebuf** for all API communication.
-
-### Key Technologies
-
-| Technology | Purpose |
-|---|---|
-| **TypeScript** | All code — frontend, edge functions, and handlers |
-| **Vite** | Build tool and dev server |
-| **Sebuf** | Proto-first HTTP RPC framework for typed API contracts |
-| **Protobuf / Buf** | Service and message definitions across domains |
-| **MapLibre GL** | Base map rendering (tiles, globe mode, camera) |
-| **deck.gl** | WebGL overlay layers (scatterplot, geojson, arcs, heatmaps) |
-| **d3** | Charts, sparklines, and data visualization |
-| **Vercel Edge Functions** | Serverless API gateway |
-| **Tauri v2** | Desktop app (Windows, macOS, Linux) |
-| **Convex** | Billing, entitlements, user state, forms, and intelligence history |
-| **Playwright** | End-to-end and visual regression testing |
-
-### Variant System
-
-The codebase produces app variants from the same source, each targeting a different audience or use case:
-
-| Variant | Command | Focus |
-|---|---|---|
-| `full` | `npm run dev` | Geopolitics, military, conflicts, infrastructure |
-| `tech` | `npm run dev:tech` | Startups, AI/ML, cloud, cybersecurity |
-| `finance` | `npm run dev:finance` | Markets, trading, central banks, commodities |
-| `commodity` | `npm run dev:commodity` | Commodities, mining, energy markets |
-| `happy` | `npm run dev:happy` | Positive news and constructive signals |
-| `energy` | `npm run dev:energy` | Energy security, chokepoints, oil/gas |
-
-Variants share all code but differ in default panels, map layers, and RSS feeds. Default panels and map layers live in `src/config/panels.ts`; feeds come from `shared/news-catalog.json` via `src/config/feeds.ts`.
-
-### Directory Structure
-
-| Directory | Purpose |
-|---|---|
-| `src/components/` | UI components |
-| `src/services/` | Data fetching modules — sebuf client wrappers, AI, signal analysis |
-| `src/config/` | Static data and variant configs (feeds, geo, military, pipelines, ports) |
-| `src/generated/` | Auto-generated sebuf client + server stubs (**do not edit by hand**) |
-| `src/types/` | TypeScript type definitions |
-| `src/locales/` | i18n JSON files |
-| `src/workers/` | Web Workers for analysis |
-| `server/` | Sebuf handler implementations |
-| `api/` | Vercel Edge Functions (sebuf gateway + legacy endpoints) |
-| `proto/` | Protobuf service and message definitions |
-| `data/` | Static JSON datasets |
-| `docs/` | Documentation + generated OpenAPI specs |
-| `src-tauri/sidecar/` | Node.js API server used by the self-hosted Docker image |
-| `e2e/` | Playwright end-to-end tests |
-| `scripts/` | Build and packaging scripts |
+Zupirus Finance is a TypeScript web dashboard for forex, commodities, economic releases, and geopolitical context. Vite builds the browser application. MapLibre GL and deck.gl render the map. Edge handlers and the self-hosted Node.js server provide the API. See [ARCHITECTURE.md](ARCHITECTURE.md) for the data flow and supported deployment paths.
 
 ## Getting Started
 
-1. **Fork** the repository on GitHub
-2. **Clone** your fork locally:
-   ```bash
-   git clone https://github.com/<your-username>/worldmonitor.git
-   cd worldmonitor
-   ```
-3. **Configure the remotes** in this new clone:
-   ```bash
-   git remote rename origin fork
-   git remote add origin https://github.com/koala73/worldmonitor.git
-   git config remote.pushDefault fork
-   git fetch origin main
-   ```
-   Preflight and PR snapshots use `origin` to identify the repository hosting the
-   PR and its canonical `main`. Keep your contribution remote named `fork` and
-   make it the default push target.
-4. **Create a branch** for your work from current canonical `main`:
-   ```bash
-   git switch -c feature/your-feature-name origin/main
-   ```
+Clone [Zupirus Finance](https://github.com/car230698-blip/zupirus-quant-lab) and run the commands from the repository root.
+
+```bash
+git clone https://github.com/car230698-blip/zupirus-quant-lab.git
+cd zupirus-quant-lab
+npm ci
+```
+
+Keep the project repository as `origin`. Use a separate `fork` remote only if you are preparing an authorized contribution from your own fork.
 
 ## Development Setup
 
-Use Node.js 24 from `.nvmrc`, matching the main CI workflows. For a trusted checkout,
-start with the existing test preparation command. It installs dependencies without
-package lifecycle scripts or credential links and generates local inventory facts.
+Use Node.js 24 from [`.nvmrc`](.nvmrc). Run `npm run check:prereqs` to verify it.
 
 ```bash
-npm run --silent agent:preflight -- --mode tests
-npx playwright install chromium
-npm run test:e2e:country-brief
-```
-
-The Country Brief check opens `/dashboard?country=UA` in Chromium and verifies
-prediction records, fallback, empty results, and reload recovery. It needs no API
-keys. Playwright starts and stops Vite on port 4173. See the
-[Country Brief recipe](.agents/skills/verify-worldmonitor/features/country-brief.md)
-for evidence files, backend checks, and the limits of this proof.
-
-For interactive development, run the commands below. Install the full toolchain
-with `make install` when you need code generation or the broader build tools.
-
-```bash
-# Start the development server (full variant, default)
 npm run dev
-
-# Start other variants
-npm run dev:tech
-npm run dev:finance
-npm run dev:commodity
-npm run dev:happy
-npm run dev:energy
-
-# Run type checking
 npm run typecheck
-
-# Run tests
-npm run test:related       # Data tests the branch's changes can reach
-npm run test:data          # All data integrity tests (CI runs these on every push)
-npm run test:e2e           # Playwright end-to-end tests (Finance web)
-
-# Production build (per variant)
-npm run build              # full
-npm run build:tech
+npm run typecheck:api
+npm run test:unit
+npx playwright install chromium --only-shell
+npm run test:e2e:finance
 npm run build:finance
-npm run build:commodity
-npm run build:happy
-npm run build:energy
 ```
 
-The dev server runs at `http://localhost:3000` (override the port with `DEV_PORT` in `.env.local`). Run `make help` to see all available make targets.
-
-### Build Prerequisites
-
-Use Node.js 24 as specified in `.nvmrc`. Run `npm run check:prereqs` to verify your installed Node.js version. The check also supports `--json` and `--warn-only`.
-
-### Environment Variables (Optional)
-
-For full functionality, copy `.env.example` to `.env.local` and fill in the API keys you need. The app runs without any API keys — external data sources will simply be unavailable.
-
-See the [API dependencies docs](https://www.worldmonitor.app/docs/getting-started#api-dependencies) for the full list.
+Open `http://localhost:3000/dashboard` for interactive development. `DEV_PORT` in `.env.local` overrides the default port. The browser tests use fixtures. For live data and AI configuration, see [README.md](README.md). For Docker, see [SELF_HOSTING.md](SELF_HOSTING.md).
 
 ### Worktrees and preflight
 
@@ -164,8 +57,7 @@ Run commands from the worktree under test. Inspect `git status --short --branch`
 first. For new work, use a branch from current `origin/main`. For existing PR work,
 use its current head and existing safe worktree.
 
-Check `git remote -v` before preflight. `origin` must identify `koala73/worldmonitor`
-for an upstream PR. Fork contributors should use the [remote layout above](#getting-started).
+Check `git remote -v` before preflight. For this project, `origin` identifies `car230698-blip/zupirus-quant-lab`. Fork contributors can use the [remote layout above](#getting-started).
 In an existing clone, preserve its remotes and push URLs while adapting that layout.
 Do not add a second `fork` remote or overwrite an existing destination. Keep the
 existing PR's head branch and fork repository as the push target. A full upstream
@@ -210,7 +102,7 @@ tooling, use `npm run worktree:bootstrap:test-only`.
 
 Full bootstrap can link env files. Link only `.env.local` and `.env`, never
 `.env.vercel-backup` or `.env.vercel-export`. If Git cannot infer the source checkout,
-use `WM_ENV_SOURCE=/path/to/worldmonitor npm run worktree:env`. Check
+use `WM_ENV_SOURCE=/path/to/zupirus-quant-lab npm run worktree:env`. Check
 `git status --short` after setup and remove only incidental changes you created. A credential
 available in another checkout does not prove this process can use it. Run checks
 that need no credentials and report the remaining gate.
@@ -239,25 +131,11 @@ required gates. Run focused checks first and heavy checks sequentially. Keep use
 regression coverage. Remove a check only with evidence that its protection is
 obsolete, redundant, or ineffective.
 
-For PWA changes, build with `VITE_VARIANT=full npx vite build`, then run
-`node --import tsx --test tests/pwa-precache.test.mjs tests/pwa-recovery.test.mjs tests/deploy-config.test.mjs`.
-The generated worker precaches the dashboard entry's static JavaScript/CSS
-dependencies and the fixed offline/install assets, with a 32-file, 2 MiB budget
-checked against `dist/sw.js`. Other app chunks are cached when requested.
-Navigation still falls back to the self-contained offline page. Verify the built
-worker in a browser; the development server does not register it.
+For PWA changes, run `npm run build:finance` and inspect the generated worker at `dist/sw.js`. Verify offline navigation against the built app because the development server does not register the worker.
 
-For Railway registry changes, use `npm run test:railway-registry` during the edit
-loop. It exercises the real CLI, runner, workflow and registry contracts without
-the unrelated health-status publisher fixtures. Run the expanded source-health
-proof once before delivery when that boundary changes. See
-[CI test selection and shards](docs/solutions/performance-issues/ci-test-selection-and-shards.md)
-for the commands, full-suite route and timing evidence.
+For Railway registry changes, validate the checked-in registry locally and check the Railway Registry Sync workflow for the affected commit. Live reconciliation requires a configured project and separate credentials for apply and verification.
 
-For browser work, use the [verification skill](.agents/skills/verify-worldmonitor/SKILL.md)
-and the relevant feature recipe. Country Brief is a worked example with an existing
-local command and CI coverage. Extend that proof for a changed outcome instead of
-creating a second runner.
+For browser work, start with `npm run test:e2e:finance`. The suite uses fixtures for the dashboard, economic calendar, and AI. Use [the browser verification guide](.agents/skills/verify-worldmonitor/SKILL.md) when you need a manual check.
 
 `npm run dev` serves the app and executes registered versioned RPC handlers through
 `sebufApiPlugin` in `vite.config.ts`. This includes the prediction handler. It also
@@ -324,7 +202,7 @@ checks. These tests do not execute CodeQL or prove SARIF upload access.
 - **Performance optimizations** — faster loading, better caching
 - **Documentation** — improve docs, add examples, fix typos
 - **Accessibility** — make the dashboard usable by everyone
-- **Internationalization** — help make World Monitor available in more languages
+- **Internationalization** — help make Zupirus Finance available in more languages
 - **Tests** — add unit or integration tests
 
 ### What We're Especially Looking For
@@ -344,7 +222,7 @@ checks. These tests do not execute CodeQL or prove SARIF upload access.
 5. Base recovery and follow-up PRs on `main`. A stacked PR whose parent merges and auto-deletes its branch can report `MERGED` while its commits never reach `main`.
 
 For a new contribution using the fork setup above, publish the branch with
-`git push --set-upstream fork HEAD`. Open its PR against `koala73/worldmonitor` on
+`git push --set-upstream fork HEAD`. Open its PR against `car230698-blip/zupirus-quant-lab` on
 `main`. For an existing PR, use the head repository and branch recorded in its snapshot.
 
 ### Read PR state once per phase
@@ -515,7 +393,7 @@ To add a new data layer to the map:
 6. **Create the service module** in `src/services/{domain}/` wrapping the generated client
 7. **Add the layer config** and implement the map renderer following existing layer patterns
 8. **Add to layer toggles** — make it toggleable in the UI
-9. **Document the source** — add it to the [data sources docs](https://www.worldmonitor.app/docs/data-sources)
+9. **Document the source** — record its provider and coverage in the relevant dataset documentation
 
 For endpoints that deal with non-JSON payloads (XML feeds, binary data, HTML embeds), you can add a standalone Edge Function in `api/` instead of Sebuf. For anything returning JSON, prefer Sebuf — the typed contracts are always worth it.
 
@@ -570,7 +448,7 @@ When filing a bug report, please include:
 - **Browser/OS** — your environment details
 - **Console errors** — any relevant browser console output
 
-Use the [Bug Report issue template](https://github.com/koala73/worldmonitor/issues/new/choose) when available.
+Use the [Bug Report issue template](https://github.com/car230698-blip/zupirus-quant-lab/issues/new/choose) when available.
 
 ## Feature Requests
 
@@ -581,12 +459,10 @@ We welcome feature ideas! When suggesting a feature:
 - **Consider alternatives** you've thought about
 - **Provide context** — who would benefit from this feature?
 
-Use the [Feature Request issue template](https://github.com/koala73/worldmonitor/issues/new/choose) when available.
+Use the [Feature Request issue template](https://github.com/car230698-blip/zupirus-quant-lab/issues/new/choose) when available.
 
 ## Code of Conduct
 
 This project follows the [Contributor Covenant Code of Conduct](CODE_OF_CONDUCT.md). By participating, you are expected to uphold this code. Please report unacceptable behavior through GitHub issues or by contacting the repository owner.
 
 ---
-
-Thank you for helping make World Monitor better! 🌍

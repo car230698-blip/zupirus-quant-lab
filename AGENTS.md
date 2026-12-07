@@ -1,6 +1,6 @@
 # AGENTS.md
 
-WorldMonitor is a real-time global intelligence dashboard for geopolitics, military activity, markets, climate, cyber threats, maritime traffic, and aviation. A TypeScript browser app uses Vercel Edge APIs, Railway data workers, and Upstash Redis. Tauri adds a desktop app and Node.js sidecar.
+Zupirus Finance is a TypeScript web dashboard for forex, commodities, economic releases, and geopolitical context. The web app uses Vercel Edge handlers and Redis. Docker can run the app, Node.js API sidecar, and relay locally. Railway can host background workers.
 
 ## Own the outcome
 
@@ -41,15 +41,15 @@ Merge, auto-merge, and deployment require explicit authorization in the current 
 | Change | Code and guidance | Required verification |
 |---|---|---|
 | Browser behavior | `src/components/`, `src/app/`, `src/services/`, `src/config/`; [architecture](ARCHITECTURE.md) | Focused behavior check, `npm run typecheck`, `npm run lint:boundaries` |
-| API and handlers | `api/`, `server/`; [endpoint guide](docs/adding-endpoints.mdx) | Focused handler check, `npm run typecheck:api`; `npm run test:sidecar` owns the `api/` node suites |
-| Data workers and cache | `scripts/`, `server/_shared/`; [health contracts](docs/health-endpoints.mdx) | Producer and reader checks with fixtures; separately record live freshness evidence when required |
+| API and handlers | `api/`, `server/`; [web API](ARCHITECTURE.md#4-api-và-hợp-đồng-dữ-liệu) | Focused handler check, `npm run typecheck:api`; `npm run test:sidecar` owns the `api/` node suites |
+| Data workers and cache | `scripts/`, `server/_shared/`; [data flow](ARCHITECTURE.md#1-luồng-dữ-liệu) | Producer and reader checks with fixtures; separately record live freshness evidence when required |
 | Proto and generated clients | `proto/`, `src/generated/`; [code generation](CONTRIBUTING.md#working-with-sebuf-rpc-framework) | `make generate` requires buf + sebuf v0.11.1 plugins; verify generated diff |
-| Desktop and sidecar | `src-tauri/`; [architecture](ARCHITECTURE.md) | Focused Rust checks or `npm run test:sidecar` |
-| CI workflows | `.github/workflows/`; [CI/CD table](ARCHITECTURE.md#11-cicd) | Add or update each workflow's table entry. Run `npm run docs:check` and validate the changed workflow before pushing. The pre-push hook enforces the documentation check for workflow changes |
+| Docker sidecar | `src-tauri/sidecar/`; [self-hosting](SELF_HOSTING.md) | `npm run test:sidecar` |
+| CI workflows | `.github/workflows/`; [CI/CD table](ARCHITECTURE.md#6-cicd) | Add or update each workflow's table entry. Run `npm run docs:check` and validate the changed workflow before pushing. The pre-push hook enforces the documentation check for workflow changes |
 | Committed derived files (product facts, llms, AI search, catalogs) | `scripts/generate-derived.mjs`; [derived files](CONTRIBUTING.md#derived-files) | `npm run generate`, then commit what it rewrote |
 | Tests and documentation | `tests/`, `e2e/`, `docs/`; [verification guide](CONTRIBUTING.md#verify-the-changed-path) | Relevant existing test or docs check, `git diff --check` |
 
-For public documents and API collections, use `https://www.worldmonitor.app` for website and documentation links. Keep MCP and OAuth endpoint identities on the apex host. Run `node --test tests/agent-corpus-canonical-host.test.mjs` after changing published URLs.
+Use the Zupirus Finance repository for project documentation links. When editing a public route or its canonical link, check the Vercel routing and the built page metadata together.
 
 ## Landmarks
 
@@ -62,18 +62,15 @@ Grep the named symbol. Do not scan these files top to bottom.
 | RPC access control | Split by design: `PREMIUM_RPC_PATHS` in `src/shared/premium-paths.ts`, `PUBLIC_NO_AUTH_RPC_PATHS` in `server/gateway.ts`, `validateApiKey` in `api/_api-key.js`, `isPublicSharedRpcRequest` in `src/shared/public-rpc-cache.ts` |
 | A shared term | `CONCEPTS.md`, one `###` heading per term; grep the term itself |
 
-Test path, command, and owning CI job. Read this instead of `.github/workflows/test.yml`.
+Test path, command, and owning CI job.
 
 | Test path | Command | CI job |
 |---|---|---|
-| `tests/*.test.mjs`, `tests/*.test.mts`, `cli/test/`, `api/security/report.test.mjs` | `npm run test:related` locally; `npm run test:data` is the full suite | `unit-shards` |
-| `tests/dom/` | `npm run test:dom` | `dom-tests` |
-| `convex/__tests__/`, `server/__tests__/`, `src/services/correlation-engine/` | `npm run test:convex` | `convex-tests` |
-| `api/` node suites except `api/security/report.test.mjs`, and `src-tauri/` | `npm run test:sidecar` | `sidecar` |
+| `src/services/correlation-engine/` | `npm run test:unit` | `unit` |
+| `api/`, `src-tauri/sidecar/`, and relay suites in `scripts/` | `npm run test:sidecar` | `sidecar` |
+| `e2e/finance-web.spec.ts` | `npm run test:e2e:finance` | `finance-web` |
 
-Find a suite by subject with `ls tests/ | grep <subject>` before searching the tree.
-
-Before pushing, run `npm run test:related`. It runs the data tests that a branch's changes can reach, usually in under a minute. The full `test:data` suite takes about six minutes locally, and CI runs it on every push.
+Choose the relevant tests from this table before pushing. See the [CI/CD table](ARCHITECTURE.md#6-cicd) for the checks in each workflow.
 
 ## Critical boundaries
 
@@ -97,7 +94,7 @@ The browser import direction is `types -> config -> services -> components -> ap
 - For a code review or a self-review before a PR, load [review-worldmonitor-change](.agents/skills/review-worldmonitor-change/SKILL.md). A standalone review stays read-only.
 - Folder rules live in `src/components/AGENTS.md`, `scripts/AGENTS.md`, and `server/AGENTS.md`. Read the one for the folder you edit.
 - `.agents/skills/` contains repository engineering skills. `skills/` contains published product recipes for API and MCP consumers. They serve different users.
-- Read [documented solutions](docs/solutions/) when the affected area has a prior fix — organized by category directory (`security-issues/`, `logic-errors/`, `conventions/`, …) with YAML frontmatter (`module`, `component`, `problem_type`, `tags`) to grep. Use [CONCEPTS.md](CONCEPTS.md) for shared terms and [design philosophy](docs/architecture.mdx) for design decisions.
+- Use [CONCEPTS.md](CONCEPTS.md) for shared terms and [ARCHITECTURE.md](ARCHITECTURE.md) for current design and deployment details.
 
 Run the smallest meaningful proof first. Preserve useful regression coverage. Run heavy checks sequentially. Report failures honestly. Keep locally verified, PR ready, merged, deployed, observed in production, and acceptance complete as separate claims.
 
