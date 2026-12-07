@@ -199,14 +199,11 @@ ATTEST="scripts/prepush-attest.sh"
 # provided.
 TEMP_ROOT=${WM_PREPUSH_TMPDIR:-/tmp}
 CHANGED_NUL=$(mktemp "$TEMP_ROOT/wm-prepush-changed.XXXXXX") || exit 1
-CHANGED_LIVE_NUL=$(mktemp "$TEMP_ROOT/wm-prepush-changed-live.XXXXXX") || exit 1
-NODE_TESTS_NUL=$(mktemp "$TEMP_ROOT/wm-prepush-node-tests.XXXXXX") || exit 1
-DOM_TESTS_NUL=$(mktemp "$TEMP_ROOT/wm-prepush-dom-tests.XXXXXX") || exit 1
 WORKTREE_NUL=$(mktemp "$TEMP_ROOT/wm-prepush-worktree.XXXXXX") || exit 1
 PREPUSH_COMMON_DIR=""
 PREPUSH_ADMISSION_LEASE=""
 cleanup_prepush() {
-  rm -f "$CHANGED_NUL" "$CHANGED_LIVE_NUL" "$NODE_TESTS_NUL" "$DOM_TESTS_NUL" "$WORKTREE_NUL"
+  rm -f "$CHANGED_NUL" "$WORKTREE_NUL"
   if [ -n "$PREPUSH_ADMISSION_LEASE" ] && [ -n "$PREPUSH_COMMON_DIR" ]; then
     node scripts/prepush-admission.mjs release "$PREPUSH_COMMON_DIR" "$PREPUSH_ADMISSION_LEASE" >/dev/null || {
       echo "WARNING: could not release the pre-push admission slot; stale recovery will reclaim it." >&2
@@ -227,10 +224,6 @@ read_paths() {
   done
 }
 
-# nul_list: emit an array as a NUL stream, and emit NOTHING for an empty array
-# so a consumer never sees a phantom blank entry.
-nul_list() { [ "$#" -eq 0 ] || printf '%s\0' "$@"; }
-
 # show_paths: NUL stdin -> an indented list for a human. Strips control bytes
 # first: whoever authored the commit chose these filenames, and an embedded ESC
 # or CR could repaint the line and scroll the error that follows out of view.
@@ -242,49 +235,15 @@ show_paths() {
 }
 
 RUN_ALL=false
-RUN_ALL_REASON=""
 DIFF_RESOLVED=true
 CHANGED_PATHS=()
-CHANGED_LIVE=()
 if bash "$ATTEST" changed origin/main > "$CHANGED_NUL" 2>/dev/null; then
   read_paths < "$CHANGED_NUL"
   CHANGED_PATHS=("${_collected[@]}")
-  # The same diff minus what the push deletes. Test runners get THIS list: a
-  # path that exists in the pushed commit but not on disk means the worktree
-  # drifted, which is a blocked push (below), never a file to quietly skip.
-  if ! bash "$ATTEST" changed-live origin/main > "$CHANGED_LIVE_NUL" 2>/dev/null; then
-    echo "ERROR: could not enumerate the pushed files — refusing to guess which tests to run."
-    exit 1
-  fi
-  read_paths < "$CHANGED_LIVE_NUL"
-  CHANGED_LIVE=("${_collected[@]}")
 else
-  # origin/main is not resolvable (offline, fresh clone, missing remote ref).
-  # Force EVERYTHING: the HEAD~1 fallback only sees the last commit, so using
-  # it to scope safety gates would silently skip typechecks/lints for earlier
-  # commits in the push. HEAD~1 is kept ONLY to narrow the changed-test list
-  # (informational) — and this run may not be cached at all, because RUN_ALL
-  # skips the local unit suite (see the cache write at the end).
-  if bash "$ATTEST" changed HEAD~1 > "$CHANGED_NUL" 2>/dev/null; then
-    read_paths < "$CHANGED_NUL"
-    CHANGED_PATHS=("${_collected[@]}")
-    # Checked for the same reason as the resolved branch above, even though the
-    # sibling call that just succeeded makes a failure here all but impossible:
-    # the redirect truncates the file, so an unchecked failure hands the
-    # partition an EMPTY list, which reads as "no test files changed" and skips
-    # every changed test with exit 0. That is the precise bug this file exists
-    # to close, so it must not survive in the fallback.
-    if ! bash "$ATTEST" changed-live HEAD~1 > "$CHANGED_LIVE_NUL" 2>/dev/null; then
-      echo "ERROR: could not enumerate the pushed files — refusing to guess which tests to run."
-      exit 1
-    fi
-    read_paths < "$CHANGED_LIVE_NUL"
-    CHANGED_LIVE=("${_collected[@]}")
-  fi
   RUN_ALL=true
   DIFF_RESOLVED=false
-  RUN_ALL_REASON="changed files could not be resolved from origin/main"
-  echo "WARNING: Could not resolve branch diff from origin/main — running ALL invariant checks as safety fallback."
+  echo "WARNING: Could not resolve branch diff from origin/main. Running all local checks."
 fi
 
 # path_matches <ERE>: true when any changed path matches. Pure bash rather than
@@ -303,7 +262,6 @@ changed() { [ "$RUN_ALL" = true ] || path_matches "$1"; }
 
 if path_matches 'package\.json|tsconfig'; then
   RUN_ALL=true
-  RUN_ALL_REASON="${RUN_ALL_REASON:-config changed}"
 fi
 
 # Green-tree cache: if this exact tree already passed the full gate, skip the
@@ -320,8 +278,7 @@ fi
 
 # Everything below runs against the WORKTREE, git pushes HEAD, and the cache at
 # the end stamps HEAD^{tree}. Those are the same bytes only when the worktree
-# matches HEAD, so measure that NOW — before `make generate` and the pro-test
-# build touch anything.
+# matches HEAD, so measure that NOW — before `make generate` can change files.
 #
 # Two tiers, because they cost differently. Drift INSIDE the branch diff is the
 # dangerous one and blocks the push: an unstaged fix makes the suite pass over
@@ -425,7 +382,7 @@ gate_mark_green() {
 # and pro-test gates regenerate their own CHECKED outputs in place (byte-
 # identical on a green run), so those outputs are part of their keys — a
 # hand-edit to src/generated must change the key and re-run the gate.
-TYPECHECK_INPUTS=(src shared tests e2e types scripts convex middleware.ts index.html vite.config.ts vitest.dom.config.mts 'tsconfig*.json' package.json package-lock.json)
+TYPECHECK_INPUTS=(src shared e2e types scripts convex middleware.ts index.html vite.config.ts 'tsconfig*.json' package.json package-lock.json)
 TYPECHECK_API_INPUTS=(api server shared src/generated scripts middleware.ts 'tsconfig*.json' package.json package-lock.json)
 LINT_MD_INPUTS=(':(glob)**/*.md' '.markdownlint*' package.json)
 # `make generate` also runs every OpenAPI injector, and those injectors
@@ -550,7 +507,6 @@ PROTO_INPUTS=(
   server/worldmonitor/scorecard/v1/_source-registry.ts
   server/worldmonitor/scorecard/v1/_types.ts
 )
-PRO_TEST_INPUTS=(pro-test convex/config/productCatalog.ts scripts/generate-product-config.mjs src/config/products.generated.ts src/config/product-ids.generated.ts)
 
 # A fresh worktree's install is part of the expensive phase too. Keep it under
 # the shared lease so several new worktrees cannot all run npm ci at once.
@@ -580,16 +536,12 @@ fi
 # convex/ too: src imports convex/_generated/api, so the root tsc (which the
 # Vercel build runs) checks every Convex module under the root options
 # (noUncheckedIndexedAccess). `tsc -p convex` alone missed #10909.
-if changed '^(src/|tests/|e2e/|middleware|index\.html|vite\.config|vitest\.dom\.config|scripts/|types/|convex/)'; then
+if changed '^(src/|e2e/|middleware|index\.html|vite\.config|scripts/|types/|convex/)'; then
   if gate_cached typecheck "${TYPECHECK_INPUTS[@]}"; then
     echo "Type check skipped (these exact inputs already passed; rm $GATE_INPUT_CACHE/typecheck to force)."
   else
     echo "Running type check..."
     npm run typecheck || exit 1
-    # tests/dom/ is its own tsc project, which CI's dom-tests job checks. It
-    # also compiles the src/ it imports, so a src/ signature change can break it.
-    echo "Running DOM test type check..."
-    npm run typecheck:dom-tests || exit 1
     gate_mark_green typecheck "${TYPECHECK_INPUTS[@]}"
   fi
 else
@@ -717,211 +669,17 @@ else
   echo "Edge function bundle check skipped (no API surface or checker changes)."
 fi
 
-# Determine which test categories to run based on changed files
-# (CHANGED_PATHS + RUN_ALL were computed above, before the invariant gates.)
-RUN_RESILIENCE=false
-RUN_SEED=false
-RUN_SERVER=false
-RUN_FRONTEND=false
-
-if path_matches '^scripts/'; then RUN_SEED=true; fi
-if path_matches '^server/'; then RUN_SERVER=true; fi
-if path_matches 'resilience'; then RUN_RESILIENCE=true; fi
-if path_matches '^(src/|api/)'; then RUN_FRONTEND=true; fi
-# RUN_ALL means "run broad invariant checks below", not "run every unit test".
-# Touching tests/ used to trigger the full local suite, but that suite now
-# exceeds this hook's 300s budget. CI remains the full-suite merge gate; this
-# hook stays a fast pre-flight. (The package.json/tsconfig escalation happens
-# in the scoping block above.)
-
-# Test files that changed in this push — run these specifically when
-# RUN_ALL didn't fire, so editing a test doesn't escalate to the full
-# 10k-test suite. Matches both .mjs and .mts under tests/.
-#
-# tests/dom/ is a vitest + happy-dom project, NOT a node:test suite — handing
-# those files to `tsx --test` fails on the `vitest` imports and reads as a
-# broken DOM test (#5795), so they are partitioned out here and run under their
-# own runner below. scripts/prepush-changed-tests.sh owns the split for both
-# halves (tested in tests/prepush-changed-tests.test.mjs) so the two lists
-# cannot drift into overlapping or, worse, leaving a file in neither.
-#
-# Both partitions must SUCCEED, not merely return output. A helper that is
-# missing or errors would otherwise substitute to an empty list, and empty
-# reads here as "no test files changed" — the gate would sail past every
-# changed test instead of saying anything. Fail loudly instead.
-# The list handed over is CHANGED_LIVE, not CHANGED_PATHS: git already removed
-# what this push deletes, so the partition never has to infer deletion from
-# `[ -f ]` — the inference that turned an unstaged `rm` into a silently skipped
-# test (#5800). NUL in, NUL out, via files: command substitution cannot carry
-# NUL bytes, and a newline-delimited round trip is what loses quoted paths.
-if ! nul_list "${CHANGED_LIVE[@]}" | bash scripts/prepush-changed-tests.sh node > "$NODE_TESTS_NUL"; then
-  echo "ERROR: scripts/prepush-changed-tests.sh node failed — cannot decide which tests to run."
-  exit 1
+if changed '^(src/|api/|server/|shared/|scripts/|middleware\.ts$|\.husky/pre-push$)'; then
+  echo "Running Finance data tests..."
+  npm run test:data || exit 1
 fi
-read_paths < "$NODE_TESTS_NUL"
-TESTS_CHANGED=("${_collected[@]}")
-
-if ! nul_list "${CHANGED_LIVE[@]}" | bash scripts/prepush-changed-tests.sh dom > "$DOM_TESTS_NUL"; then
-  echo "ERROR: scripts/prepush-changed-tests.sh dom failed — cannot decide which tests to run."
-  exit 1
+if changed '^(src/|shared/|vitest\.config\.mts$)'; then
+  echo "Running web unit tests..."
+  npm run test:unit || exit 1
 fi
-read_paths < "$DOM_TESTS_NUL"
-DOM_TESTS_CHANGED=("${_collected[@]}")
-
-# The routing and attestation contract spans this hook, the two scripts it
-# delegates to, the vitest project that defines what "a DOM test" is, and the
-# package.json script the DOM half invokes. Their tests must run when ANY of
-# those changes, not only when a test file itself is edited — otherwise the
-# assertions are absent exactly when the contract they pin is being rewritten.
-# Same convention as the invariant lints above, which each fire on their own
-# implementation script.
-if path_matches '^(\.husky/pre-push|scripts/prepush-admission\.mjs|scripts/prepush-changed-tests\.sh|scripts/prepush-attest\.sh|vitest\.dom\.config\.mts|package\.json)$'; then
-  for contract_test in tests/prepush-admission.test.mjs tests/prepush-changed-tests.test.mjs tests/prepush-attest.test.mjs tests/prepush-proto-freshness-inputs.test.mjs tests/prepush-convex-root-typecheck.test.mjs; do
-    [ -f "$contract_test" ] || continue
-    already_listed=false
-    for listed in "${TESTS_CHANGED[@]}"; do
-      if [ "$listed" = "$contract_test" ]; then already_listed=true; break; fi
-    done
-    if [ "$already_listed" = false ]; then TESTS_CHANGED+=("$contract_test"); fi
-  done
-fi
-
-# Compute SEED_TESTS and SERVER_TESTS up-front (rather than inside their
-# RUN_* blocks) so the TESTS_CHANGED subtraction below can deduplicate
-# against the SAME literal file list the category run will execute. The
-# RUN_SEED / RUN_SERVER blocks consume these same variables — single
-# source of truth prevents drift between "what runs" and "what's
-# subtracted from TESTS_CHANGED".
-SEED_TESTS=()
-for changed_path in "${CHANGED_PATHS[@]}"; do
-  case "$changed_path" in
-    scripts/seed-*.mjs) ;;
-    *) continue ;;
-  esac
-  seed_stem="${changed_path#scripts/seed-}"
-  seed_candidate="tests/${seed_stem%.mjs}-seed.test.mjs"
-  # Filesystem check on a DERIVED name, not an inference about the push: this
-  # naming convention is a guess, and most seeders have no matching test.
-  [ -f "$seed_candidate" ] && SEED_TESTS+=("$seed_candidate")
-done
-SERVER_TESTS=("tests/handlers.test.mts" "tests/server-handlers.test.mjs")
-
-# Subtract any test file that's already going to be run by a category
-# glob (RUN_RESILIENCE's resilience-* glob, RUN_SERVER's SERVER_TESTS
-# list, or RUN_SEED's derived SEED_TESTS list). Without this, a changed
-# resilience/handlers/seed test file is captured in BOTH the category run
-# AND the TESTS_CHANGED run, so the same test executes twice on every
-# push. Per greptile-apps review on PR #3928.
-#
-# IMPORTANT: gated on RUN_ALL != true. When RUN_ALL=true the category
-# runners below are skipped (only CI runs the full suite), so there's
-# nothing to dedup against — and subtracting category files unconditionally
-# would silently drop them from the TESTS_CHANGED runner too, since that
-# block runs regardless of RUN_ALL. Net effect of an unconditional dedup:
-# changed test files don't run anywhere locally when RUN_ALL fires.
-if [ "$RUN_ALL" != true ] && [ "${#TESTS_CHANGED[@]}" -gt 0 ]; then
-  # Exact string comparison against the SAME arrays the category runs execute —
-  # not a regex like (handlers|server-handlers) over (mjs|mts) — so we never
-  # strip a file from TESTS_CHANGED that the category run isn't going to run.
-  ALREADY_COVERED=()
-  if [ "$RUN_SERVER" = true ]; then ALREADY_COVERED+=("${SERVER_TESTS[@]}"); fi
-  if [ "${#SEED_TESTS[@]}" -gt 0 ]; then ALREADY_COVERED+=("${SEED_TESTS[@]}"); fi
-
-  DEDUPED=()
-  for candidate in "${TESTS_CHANGED[@]}"; do
-    # RUN_RESILIENCE runs a `tests/resilience-*` glob, so match it by prefix.
-    if [ "$RUN_RESILIENCE" = true ]; then
-      case "$candidate" in tests/resilience-*) continue ;; esac
-    fi
-    covered=false
-    for other in "${ALREADY_COVERED[@]}"; do
-      if [ "$candidate" = "$other" ]; then covered=true; break; fi
-    done
-    if [ "$covered" = false ]; then DEDUPED+=("$candidate"); fi
-  done
-  TESTS_CHANGED=("${DEDUPED[@]}")
-fi
-
-if [ "$RUN_ALL" = true ]; then
-  echo "Skipping local full unit test suite (${RUN_ALL_REASON:-broad check requested}; CI runs the full suite on PR open)."
-fi
-
-if [ "$RUN_ALL" != true ]; then
-  if [ "$RUN_RESILIENCE" = true ]; then
-    echo "Running resilience tests (resilience files changed)..."
-    timeout 120 npx tsx --test --test-concurrency="$WM_PREPUSH_TEST_CONCURRENCY" tests/resilience-*.test.mjs tests/resilience-*.test.mts || exit 1
-  fi
-  if [ "$RUN_SEED" = true ]; then
-    echo "Running seed tests (scripts/ changed)..."
-    if [ "${#SEED_TESTS[@]}" -gt 0 ]; then
-      # Quoted expansion, not word-splitting: `tests/trade flows-seed.test.mjs`
-      # is one argument, not two nonexistent ones.
-      timeout 120 npx tsx --test --test-concurrency="$WM_PREPUSH_TEST_CONCURRENCY" "${SEED_TESTS[@]}" || exit 1
-    else
-      echo "  No matching seed tests found, skipping."
-    fi
-  fi
-  if [ "$RUN_SERVER" = true ]; then
-    echo "Running server handler tests (server/ changed)..."
-    timeout 120 npx tsx --test --test-concurrency="$WM_PREPUSH_TEST_CONCURRENCY" "${SERVER_TESTS[@]}" || exit 1
-  fi
-  if [ "$RUN_RESILIENCE" = false ] && [ "$RUN_SEED" = false ] && [ "$RUN_SERVER" = false ] \
-    && [ "${#TESTS_CHANGED[@]}" -eq 0 ] && [ "${#DOM_TESTS_CHANGED[@]}" -eq 0 ]; then
-    echo "Skipping unit tests (frontend-only changes; CI runs the full suite on PR open)."
-  fi
-fi
-
-# A /pro built-output suite skips EVERY assertion when public/pro/ is absent,
-# which is now the default state of a fresh checkout (#6898 gitignored it). This
-# dispatch runs ~90 lines BEFORE the pro build gate below, and that gate keys on
-# ^pro-test/ paths, not tests/ -- so a push that changes only such a suite would
-# run it, skip all of it, and report the changed test as passing. Build the
-# artifact first so the assertions actually execute.
-#
-# Deliberately does NOT set WM_EXPECT_BUILT_OUTPUT: that marker is shared with
-# the dist/dashboard.html guards, and exporting it here would red those suites
-# in a checkout that has no dashboard build. Building the artifact is what makes
-# the /pro assertions run; the marker is CI's separate "I built it" assertion.
-# An EXISTING public/pro/ is not necessarily a CURRENT one: the directory is
-# ignored, so output from another branch can survive a checkout. First find an
-# affected changed test, then always rebuild once before dispatching it.
-PRO_BUILT_OUTPUT_TEST=""
-for candidate in "${TESTS_CHANGED[@]}"; do
-  if grep -q "_lib/pro-built-output" "$candidate" 2>/dev/null; then
-    PRO_BUILT_OUTPUT_TEST="$candidate"
-    break
-  fi
-done
-
-if [ -n "$PRO_BUILT_OUTPUT_TEST" ]; then
-  echo "Building /pro ($PRO_BUILT_OUTPUT_TEST reads its built output)..."
-  if [ -L pro-test/node_modules ]; then
-    echo "ERROR: pro-test/node_modules is a symlink. Copy, hardlink, or npm ci — never symlink."
-    exit 1
-  fi
-  # Marker, not directory — see the root node_modules check above.
-  if [ ! -f pro-test/node_modules/.package-lock.json ]; then
-    (cd pro-test && npm ci --cache "$npm_config_cache" --prefer-offline) || exit 1
-  fi
-  (cd pro-test && npm run build >/dev/null) || {
-    echo "ERROR: pro-test build failed, so $PRO_BUILT_OUTPUT_TEST cannot run its assertions."
-    exit 1
-  }
-fi
-
-# Both dispatches are UNCONDITIONAL: the "is this list empty" test and the
-# choice of runner live in the script, where a test can execute them against
-# stubbed runners. Held inline here, they could only be guarded by grepping
-# this file's source — and a source grep stays green when `-n` is flipped to
-# `-z` or `|| exit 1` is dropped, which is a silent skip of the whole suite.
-nul_list "${TESTS_CHANGED[@]}" | bash scripts/prepush-changed-tests.sh run-node || exit 1
-nul_list "${DOM_TESTS_CHANGED[@]}" | bash scripts/prepush-changed-tests.sh run-dom || exit 1
-
-echo "Running edge function tests..."
-if [ "$RUN_FRONTEND" = true ] || [ "$RUN_ALL" = true ]; then
-  node --test tests/edge-functions.test.mjs || exit 1
-else
-  echo "  Skipped (no api/ or src/ changes)."
+if changed '^(api/|server/|shared/|src-tauri/sidecar/|scripts/ais-relay|docker/|Dockerfile)'; then
+  echo "Running sidecar and relay tests..."
+  npm run test:sidecar || exit 1
 fi
 
 echo "Running markdown lint..."
@@ -934,13 +692,6 @@ if path_matches '\.(md|mdx)$' || [ "$RUN_ALL" = true ]; then
   fi
 else
   echo "  Skipped (no markdown changes)."
-fi
-
-echo "Running MDX lint (Mintlify compatibility)..."
-if path_matches '\.mdx$' || [ "$RUN_ALL" = true ]; then
-  node --test tests/mdx-lint.test.mjs || exit 1
-else
-  echo "  Skipped (no MDX changes)."
 fi
 
 echo "Running proto freshness check..."
@@ -1011,112 +762,6 @@ else
   echo "No proto-related changes, skipping."
 fi
 
-echo "Running pro-test build + generated config freshness check..."
-# public/pro/ IS built by Vercel since #6898 (build:full chains build:pro), so
-# the committed-bytes staleness class this block was written for is gone. What
-# survives is still worth gating: the /pro app must BUILD at all — a broken
-# pro-test build now fails the deploy instead of shipping stale bytes — and the
-# generated config it compiles against (products.generated.ts, tiers.json, pro
-# locales) is still committed and can still go stale.
-#
-# Scope to the BRANCH delta ($CHANGED_PATHS, computed earlier from
-# `git diff origin/main...HEAD`), not the worktree, so unstaged local
-# pro-test/ scratch edits don't trigger a slow rebuild on unrelated
-# branches. RUN_ALL forces the check when the branch delta couldn't be
-# computed (matches the safety fallback used by the test runners above).
-#
-# Trigger on pro-test/ or the catalog/generator that feeds
-# pro-test/src/generated/tiers.json. public/pro/ is gitignored since #6898 and
-# can never appear in a branch delta, so it is no longer a trigger path.
-if [ "$RUN_ALL" = true ] || path_matches '^pro-test/|^convex/config/productCatalog\.ts$|^scripts/generate-product-config\.mjs$'; then
-  if gate_cached pro-test-build "${PRO_TEST_INPUTS[@]}"; then
-    echo "  Skipped (pro-test inputs unchanged since last green run; rm $GATE_INPUT_CACHE/pro-test-build to force)."
-  else
-    npx tsx scripts/generate-product-config.mjs >/dev/null || {
-      echo "ERROR: product config generation failed"
-      exit 1
-    }
-    if [ -L pro-test/node_modules ]; then
-      echo "ERROR: pro-test/node_modules is a symlink. Copy, hardlink, or npm ci — never symlink."
-      exit 1
-    fi
-    # Marker, not directory — see the root node_modules check above.
-    if [ ! -f pro-test/node_modules/.package-lock.json ]; then
-      echo "  Installing pro-test deps..."
-      (cd pro-test && npm ci --cache "$npm_config_cache" --prefer-offline) || exit 1
-    fi
-    # Point Vite's default cacheDir (pro-test/node_modules/.vite) at a
-    # lockfile-sharded directory under the shared git-common-dir. Do not
-    # edit pro-test/vite.config.ts here: that path trips this gate. The
-    # .vite link is a cache dir, not a node_modules symlink. Serialize
-    # concurrent writes with flock.
-    if [ -n "$PREPUSH_COMMON_DIR" ]; then
-      _lock_hash=$(sha256sum < pro-test/package-lock.json 2>/dev/null | cut -c1-12)
-      [ -n "$_lock_hash" ] || _lock_hash=nolock
-      _vite_cache="$PREPUSH_COMMON_DIR/wm-vite-cache/pro-test-${_lock_hash}"
-      mkdir -p "$_vite_cache"
-      if [ -d pro-test/node_modules ] && [ ! -e pro-test/node_modules/.vite ]; then
-        ln -s "$_vite_cache" pro-test/node_modules/.vite
-      fi
-      if command -v flock >/dev/null 2>&1; then
-        exec 9>"$PREPUSH_COMMON_DIR/wm-vite-cache/pro-test.build.lock"
-        if ! flock -w 180 9; then
-          echo "ERROR: could not lock shared pro-test vite cache"
-          exit 1
-        fi
-      fi
-    fi
-    (cd pro-test && npm run build >/dev/null) || {
-      echo "ERROR: pro-test build failed"
-      exit 1
-    }
-    # `git diff --exit-code` is three-valued: 0 clean, 1 real diff, anything
-    # else (typically 128) could not run. `if !` used to collapse 1 and 128,
-    # so a work-tree-resolution failure was printed as a stale catalog and
-    # the regenerate-config recipe was a no-op (#7445). worktree-diff maps
-    # those onto 0 / 3 / 1. Paths must still all exist: an unknown path is
-    # 128, which is now a distinct error rather than "always stale". #5672
-    # removed `api/_product-fallback-prices.js` and left it listed here.
-    # Keep this list in step with what scripts/generate-product-config.mjs
-    # actually writes. Pin the worktree captured at hook start: the vite
-    # cache symlink below lives inside the git common dir.
-    _diff_status=0
-    bash "$ATTEST" worktree-diff "$WM_PREPUSH_ROOT" -- \
-      src/config/products.generated.ts \
-      src/config/product-ids.generated.ts \
-      pro-test/src/generated/tiers.json \
-      pro-test/src/locales/ || _diff_status=$?
-    case "$_diff_status" in
-      0) ;;
-      3)
-        echo ""
-        echo "============================================================"
-        echo "ERROR: product catalog, generated config, or pro locales is stale."
-        echo "public/pro/ itself is built on deploy (#6898) and is not checked here,"
-        echo "but the generated config it compiles against is still committed."
-        echo "Fix:"
-        echo "  npx tsx scripts/generate-product-config.mjs"
-        echo "  git add src/config/products.generated.ts src/config/product-ids.generated.ts pro-test/src/generated/tiers.json pro-test/src/locales/"
-        echo "  git commit --amend --no-edit"
-        echo "============================================================"
-        exit 1
-        ;;
-      *)
-        echo ""
-        echo "============================================================"
-        echo "ERROR: freshness check could not run (status $_diff_status)."
-        echo "This is a gate failure, not a stale catalog — do not run the regenerate steps."
-        echo "============================================================"
-        exit 1
-        ;;
-    esac
-    echo "  pro-test builds and its generated config is up to date."
-    gate_mark_green pro-test-build "${PRO_TEST_INPUTS[@]}"
-  fi
-else
-  echo "  Skipped (no pro-test/, product catalog, or product-config generator changes in branch)."
-fi
-
 echo "Running derived-file freshness check..."
 if ! node scripts/generate-derived.mjs --check; then
   node scripts/generate-derived.mjs || exit 1
@@ -1134,7 +779,7 @@ echo "All pre-push gates passed."
 # tree-dependent checks above. Any content change produces a new tree hash.
 #
 # prepush-attest.sh refuses the write when the run cannot honestly vouch for
-# HEAD — an unresolved branch diff (RUN_ALL skipped the unit suite) or a
+# HEAD — an unresolved branch diff or a
 # worktree that is not byte-identical to HEAD. A refusal prints its reason and
 # is NOT a failed push: the gates all passed, they just do not get to suppress
 # the next run. Hence the explicit `exit 0` — the refusal's status must not

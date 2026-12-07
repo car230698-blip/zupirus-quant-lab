@@ -1,147 +1,59 @@
 {
-  "comment": "Initial /dashboard bundle-size budgets (#7111). Gated on raw bytes: per chunk ±max(2048 B, 2%), total ±max(16384 B, 0.25%). The \"deferred\" section gates the application graph the entry imports on every visit with the same tolerances. Tolerance fields here are informational — the gate enforces its own constants and rejects a snapshot that disagrees. Regenerate after \"npm run build:pro && VITE_VARIANT=full ./node_modules/.bin/vite build\" with: npm run bundle:budgets",
+  "comment": "Initial /dashboard bundle-size budgets (#7111). Gated on raw bytes: per chunk ±max(2048 B, 2%), total ±max(16384 B, 0.25%). The \"deferred\" section gates the application graph the entry imports on every visit with the same tolerances. Tolerance fields here are informational — the gate enforces its own constants and rejects a snapshot that disagrees. Regenerate after \"npm run build:finance\" with: npm run bundle:budgets",
   "surface": "dashboard",
-  "variant": "full",
+  "variant": "finance",
   "tolerancePct": 2,
   "toleranceBytes": 2048,
   "totalTolerancePct": 0.25,
   "totalToleranceBytes": 16384,
   "total": {
-    "raw": 473632
+    "raw": 442333
   },
   "chunks": {
-    "analytics": {
-      "raw": 57477,
-      "files": 1
-    },
-    "auth-state": {
-      "raw": 615,
-      "files": 1
-    },
-    "clerk": {
-      "raw": 28164,
-      "files": 1
-    },
-    "convex-client": {
-      "raw": 6934,
-      "files": 1
-    },
     "debugbear-rum": {
-      "raw": 4713,
+      "raw": 201832,
       "files": 1
     },
     "dom-utils": {
-      "raw": 3046,
-      "files": 1
-    },
-    "entitlements": {
-      "raw": 3105,
-      "files": 1
-    },
-    "font-settings": {
-      "raw": 574,
-      "files": 1
-    },
-    "globe-marker-probe": {
-      "raw": 541,
+      "raw": 3032,
       "files": 1
     },
     "i18n": {
       "raw": 51437,
       "files": 1
     },
-    "i18n-url": {
-      "raw": 488,
-      "files": 1
-    },
     "main": {
-      "raw": 151407,
-      "files": 1
-    },
-    "map-layer-definitions": {
-      "raw": 15167,
+      "raw": 165270,
       "files": 1
     },
     "panels": {
-      "raw": 39338,
-      "files": 1
-    },
-    "runtime-config": {
-      "raw": 10371,
-      "files": 1
-    },
-    "safe-storage": {
-      "raw": 1275,
-      "files": 1
-    },
-    "sensitive-url-params": {
-      "raw": 3401,
-      "files": 1
-    },
-    "tab-store": {
-      "raw": 15703,
-      "files": 1
-    },
-    "tauri-bridge": {
-      "raw": 1644,
-      "files": 1
-    },
-    "theme-colors": {
-      "raw": 73590,
+      "raw": 14955,
       "files": 1
     },
     "theme-manager": {
-      "raw": 1616,
+      "raw": 1618,
       "files": 1
     },
     "web-origin": {
-      "raw": 3026,
+      "raw": 4189,
       "files": 1
     }
   },
   "deferred": {
     "total": {
-      "raw": 1960230
+      "raw": 1858697
     },
     "chunks": {
       "App": {
-        "raw": 1115249,
-        "files": 1
-      },
-      "ai-flow-settings": {
-        "raw": 2186,
-        "files": 1
-      },
-      "analysis-framework-store": {
-        "raw": 9782,
-        "files": 1
-      },
-      "audience-profile": {
-        "raw": 598,
+        "raw": 1069548,
         "files": 1
       },
       "base": {
         "raw": 2461,
         "files": 1
       },
-      "cached-risk-scores": {
-        "raw": 20183,
-        "files": 1
-      },
       "checkout": {
-        "raw": 17718,
-        "files": 1
-      },
-      "cloud-prefs-events": {
-        "raw": 163,
-        "files": 1
-      },
-      "cloud-prefs-sync": {
-        "raw": 7726,
-        "files": 1
-      },
-      "continuous": {
-        "raw": 4623,
+        "raw": 16418,
         "files": 1
       },
       "corroboration": {
@@ -152,32 +64,24 @@
         "raw": 5498,
         "files": 1
       },
-      "cross-domain-storage": {
-        "raw": 1407,
-        "files": 1
-      },
-      "desktop-cloud-access-hint": {
-        "raw": 256,
-        "files": 1
-      },
       "desktop-cloud-auth": {
-        "raw": 1582,
+        "raw": 1426,
         "files": 1
       },
       "feeds": {
-        "raw": 191020,
+        "raw": 188709,
         "files": 1
       },
       "gdelt-intel": {
-        "raw": 196480,
+        "raw": 214960,
         "files": 1
       },
       "index": {
-        "raw": 40656,
+        "raw": 46272,
         "files": 2
       },
       "layout-batch": {
-        "raw": 3348,
+        "raw": 3728,
         "files": 1
       },
       "markets": {
@@ -189,23 +93,11 @@
         "files": 1
       },
       "panel-display-name": {
-        "raw": 533,
-        "files": 1
-      },
-      "panel-gating": {
-        "raw": 6587,
-        "files": 1
-      },
-      "panel-storage": {
-        "raw": 1857,
+        "raw": 534,
         "files": 1
       },
       "persistent-cache": {
-        "raw": 3967,
-        "files": 1
-      },
-      "pinned-webcams": {
-        "raw": 2183,
+        "raw": 3816,
         "files": 1
       },
       "referral-capture": {
@@ -213,39 +105,23 @@
         "files": 1
       },
       "sanitize": {
-        "raw": 1280,
-        "files": 1
-      },
-      "satellites": {
-        "raw": 2512,
-        "files": 1
-      },
-      "select": {
-        "raw": 463,
-        "files": 1
-      },
-      "settings-persistence": {
-        "raw": 8655,
+        "raw": 1176,
         "files": 1
       },
       "source-provenance": {
-        "raw": 190897,
+        "raw": 190738,
         "files": 1
       },
       "storage-facility-registry-store": {
-        "raw": 15571,
-        "files": 1
-      },
-      "storage-quota": {
-        "raw": 356,
+        "raw": 7569,
         "files": 1
       },
       "user-location": {
-        "raw": 7913,
+        "raw": 7881,
         "files": 1
       },
       "widget-store": {
-        "raw": 28280,
+        "raw": 29723,
         "files": 1
       }
     }

@@ -15,7 +15,6 @@ The Settings overlay is where a user chooses which panels the dashboard shows. E
 
 - Choose the gear button in the header, then the `Panels` row on the Settings home list.
 - On mobile, choose `#mobileSettingsBtn`, then the `Panels` row.
-- Open the standalone settings window (`settings.html`) in the desktop app.
 
 ## Driving it with wm-verify
 

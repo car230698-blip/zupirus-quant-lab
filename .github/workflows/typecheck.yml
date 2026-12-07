@@ -70,8 +70,3 @@ jobs:
         run: npx tsc --noEmit -p convex/tsconfig.json
       - if: steps.diff.outputs.code == 'true' && hashFiles('convex/tsconfig.json') != ''
         run: npm run check:sentry-convex-probe-filters
-      # The optional marketing bundle has an independent dependency tree.
-      - if: steps.diff.outputs.code == 'true' && hashFiles('pro-test/package.json') != ''
-        uses: ./.github/actions/install-pro-deps
-      - if: steps.diff.outputs.code == 'true' && hashFiles('pro-test/package.json') != ''
-        run: npm --prefix pro-test run lint

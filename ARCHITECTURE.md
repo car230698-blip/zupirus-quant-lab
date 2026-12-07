@@ -62,6 +62,7 @@ Hướng dẫn Docker nằm trong [SELF_HOSTING.md](SELF_HOSTING.md). Node.js si
 | `lint-code.yml`, `typecheck.yml`, `security-audit.yml` | Lint, hợp đồng, kiểu dữ liệu và kiểm tra phụ thuộc |
 | `deploy-gate.yml` | Tổng hợp các kiểm tra bắt buộc theo commit |
 | `docker-publish-self-hosted.yml` | Build các ảnh Docker và thử các đường dẫn web trong container |
+| `open-data-chokepoints.yml` | Tạo và lưu bản chụp trạng thái các eo biển |
 | `railway-registry-sync.yml` | Kiểm tra registry. Đồng bộ trực tiếp cần dự án Railway, quyền truy cập và danh sách dịch vụ trỏ về repo này |
 
 ## 7. Cấu trúc kho

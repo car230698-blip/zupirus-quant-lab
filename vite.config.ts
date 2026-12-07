@@ -1459,8 +1459,6 @@ export default defineConfig(({ mode, command }) => {
         input: {
           main: resolve(__dirname, 'index.html'),
           embed: resolve(__dirname, 'embed.html'),
-          settings: resolve(__dirname, 'settings.html'),
-          liveChannels: resolve(__dirname, 'live-channels.html'),
           verify: resolve(__dirname, 'verify.html'),
         },
         output: {

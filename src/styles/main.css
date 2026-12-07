@@ -30703,11 +30703,7 @@ body.map-width-resizing {
   }
 }
 
-/* ── Notification channel cards (relocated from settings-window.css in PR #4385 follow-up) ──
-   Rendered by the in-dashboard UnifiedSettings modal (notifications-settings.ts), so these
-   rules + the --settings-* tokens they use must live on the dashboard entry, not in the
-   standalone settings-window.css. The standalone settings page resolves the same tokens
-   from .settings-shell; the dashboard modal resolves them from .unified-settings-modal. */
+/* Notification channel cards in Unified Settings. */
 .unified-settings-modal {
   --settings-bg: var(--bg-secondary);
   --settings-surface: var(--surface-hover);

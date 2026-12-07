@@ -123,16 +123,6 @@ function isMarkdownTwinBypass(pathname: string, method: string, ua: string): boo
 const SOCIAL_IMAGE_UA =
   /Slack-ImgProxy|Slackbot|twitterbot|facebookexternalhit|linkedinbot|telegrambot|whatsapp|discordbot|redditbot/i;
 
-// Must match the exact route shape enforced by
-// api/brief/carousel/[userId]/[issueDate]/[page].ts:
-//   /api/brief/carousel/<userId>/YYYY-MM-DD-HHMM/<0|1|2>
-// The issueDate segment is a per-run slot (date + HHMM in the user's
-// tz) so same-day digests produce distinct carousel URLs.
-// pageFromIndex() in brief-carousel-render.ts accepts only 0/1/2, so
-// the trailing segment is tightly bounded.
-const BRIEF_CAROUSEL_PATH_RE =
-  /^\/api\/brief\/carousel\/[^/]+\/\d{4}-\d{2}-\d{2}-\d{4}\/[0-2]\/?$/;
-
 function hasLegacyDashboardRootState(searchParams: URLSearchParams): boolean {
   return LEGACY_DASHBOARD_ROOT_QUERY_KEYS.some((key) => searchParams.has(key));
 }
@@ -354,7 +344,7 @@ function route(request: Request) {
   ) {
     return new Response(null, {
       headers: {
-        'x-middleware-rewrite': new URL('/pro/home.md', url).toString(),
+        'x-middleware-rewrite': new URL('/home.md', url).toString(),
         'Content-Type': 'text/markdown; charset=utf-8',
         Vary: 'User-Agent, Accept',
         'Cache-Control': 'private, no-store',
@@ -364,9 +354,10 @@ function route(request: Request) {
     });
   }
 
-  // Every upstream docs response goes through the cookie filter. The two
-  // first-party MCP routes keep their explicit rewrites in vercel.json.
-  if (path === '/docs/' || path === '/docs/mcp' || path === '/docs/mcp/server-card') return;
+  if (path === '/docs/mcp' || path === '/docs/mcp/server-card') {
+    return originNotFoundResponse(path, request);
+  }
+  if (path === '/docs/') return;
   if (path.startsWith('/docs/')) return proxyDocs(request, url, host);
 
   if (request.method === 'GET' || request.method === 'HEAD') {
@@ -401,28 +392,8 @@ function route(request: Request) {
     return;
   }
 
-  // Allow social preview/image bots on OG image assets.
-  //
-  // Image-returning API routes that don't end in `.png` also need
-  // an explicit carve-out — otherwise server-side fetches from
-  // Slack / Telegram / Discord / LinkedIn / WhatsApp / Facebook /
-  // Twitter / Reddit all trip the BOT_UA gate below. Telegram
-  // surfaces it as error 400 "WEBPAGE_CURL_FAILED" on sendMediaGroup;
-  // the others silently drop the preview image.
-  //
-  // Only the brief carousel route shape is allowlisted — a strict
-  // regex (same shape enforced by the handler) prevents a future
-  // /api/brief/carousel/admin or similar sibling from accidentally
-  // inheriting this bypass. HMAC token in the URL is the real auth;
-  // this allowlist is defence-in-depth for any well-shaped request
-  // whose UA happens to be in SOCIAL_IMAGE_UA.
-  if (
-    path.endsWith('.png') ||
-    BRIEF_CAROUSEL_PATH_RE.test(path)
-  ) {
-    if (SOCIAL_IMAGE_UA.test(ua)) {
-      return;
-    }
+  if (path.endsWith('.png') && SOCIAL_IMAGE_UA.test(ua)) {
+    return;
   }
 
   // Allow social preview bots on exact OG routes only

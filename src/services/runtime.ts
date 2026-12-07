@@ -128,7 +128,7 @@ function hostnameOf(url: string): string {
  * origins are allow-listed by name and it has no same-origin API to fall back
  * to. A loopback base stays honoured, so pointing dev at a local API on another
  * port still works. Deployed and self-hosted pages are untouched — and the
- * self-hosted image proxies /api/ server-side (docker/nginx.conf.template).
+ * self-hosted image proxies /api/ server-side (docker/nginx.conf).
  *
  * The exemption tests `hasExplicitDesktopSignals()`, NOT `isDesktopRuntime()`:
  * the latter counts a bare `https://localhost` origin as desktop, so a dev
