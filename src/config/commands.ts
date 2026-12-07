@@ -178,7 +178,6 @@ export const COMMANDS: Command[] = [
   { id: 'panel:forecast', keywords: ['forecast', 'ai forecast', 'predictions ai'], label: 'Panel: AI Forecasts', icon: '\u{1F52E}', category: 'panels' },
   { id: 'panel:investigation-war-room', keywords: ['investigation', 'war room', 'living investigations', 'blind spot', 'tripwire', 'zero-day sensor'], label: 'Panel: Investigation War Room', icon: '\u{1F50D}', category: 'panels' },
   { id: 'panel:deduction', keywords: ['deduct', 'deduction', 'ai deduction', 'situation analysis', 'scenario analysis'], label: 'Panel: AI Deduction', icon: '\u{1F9E0}', category: 'panels' },
-  { id: 'panel:media-perspective', keywords: ['media perspective', 'coverage', 'outlet country', 'framing', 'state media'], label: 'Panel: Media Perspective', icon: '\u{1F4F0}', category: 'panels' },
   { id: 'panel:regional-intelligence', keywords: ['regional intelligence', 'regional brief', 'region snapshot', 'balance vector', 'regime', 'mena brief', 'east asia brief', 'europe brief', 'scenarios', 'transmission paths'], label: 'Panel: Regional Intelligence', icon: '\u{1F30D}', category: 'panels' },
   { id: 'panel:military-correlation', keywords: ['force posture', 'military correlation', 'military posture'], label: 'Panel: Force Posture', icon: '\u{1F396}\uFE0F', category: 'panels' },
   { id: 'panel:escalation-correlation', keywords: ['escalation', 'escalation monitor', 'escalation risk'], label: 'Panel: Escalation Monitor', icon: '\u{1F4C8}', category: 'panels' },

@@ -48,7 +48,7 @@ export const CANONICAL_ORIGIN = 'https://www.worldmonitor.app/';
  * contract test therefore also asserts that every property two emitters both
  * carry agrees, pinned or not, exempting only the union-mergeable ones
  * (`alternateName`, `keywords`, `offers`, `featureList` — the last rewritten
- * per variant by variant-dashboard-html.ts).
+ * for the dashboard).
  */
 export const SOFTWARE_SHARED_PROPERTIES = {
   '@type': 'SoftwareApplication',

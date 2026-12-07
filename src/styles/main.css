@@ -24534,47 +24534,7 @@ body.has-breaking-alert .panels-grid {
   grid-area: hint;
 }
 
-/* ============================================
-   Country Brief Page (full-page overlay)
-
-   Hides via `opacity` while staying mounted, which is safe ONLY because the
-   element carries no dialog role. See the note in CountryBriefPage's
-   constructor before adding one.
-   ============================================ */
-
-.country-brief-overlay {
-  position: fixed;
-  inset: 0;
-  z-index: 10000;
-  background: var(--bg);
-  backdrop-filter: blur(6px);
-  opacity: 0;
-  pointer-events: none;
-  transition: opacity 0.2s ease;
-  overflow-y: auto;
-}
-
-.country-brief-overlay.active {
-  opacity: 1;
-  pointer-events: auto;
-}
-
-.country-brief-page {
-  background: var(--surface);
-  border: 1px solid var(--overlay-medium);
-  border-radius: 16px;
-  width: 960px;
-  max-width: 96vw;
-  margin: 32px auto;
-  min-height: calc(100vh - 64px);
-  box-shadow: 0 24px 80px var(--shadow-color);
-  transform: translateY(12px);
-  transition: transform 0.2s ease;
-}
-
-.country-brief-overlay.active .country-brief-page {
-  transform: translateY(0);
-}
+/* Shared country brief presentation */
 
 /* Header */
 .cb-header {
@@ -25045,14 +25005,6 @@ body.has-breaking-alert .panels-grid {
 
 /* Mobile Responsive */
 @media (max-width: 768px) {
-  .country-brief-page {
-    margin: 0;
-    max-width: 100vw;
-    min-height: 100vh;
-    border-radius: 0;
-    border: none;
-  }
-
   .cb-header {
     border-radius: 0;
     padding: 12px 16px;
@@ -25088,53 +25040,6 @@ body.has-breaking-alert .panels-grid {
 
   .cb-flag {
     font-size: calc(22px * var(--wm-panel-effective-scale, 1));
-  }
-}
-
-/* Print styles */
-@media print {
-  .country-brief-overlay {
-    position: static;
-    background: none;
-    backdrop-filter: none;
-    overflow: visible;
-  }
-
-  .country-brief-page {
-    width: 100%;
-    max-width: 100%;
-    margin: 0;
-    border: none;
-    box-shadow: none;
-    border-radius: 0;
-    min-height: auto;
-  }
-
-  .cb-header {
-    position: static;
-    background: var(--accent);
-    border-radius: 0;
-  }
-
-  .cb-close,
-  .cb-link-share-btn,
-  .cb-share-btn,
-  .cb-print-btn,
-  .cb-export-btn,
-  .cb-export-menu {
-    display: none;
-  }
-
-  .cb-grid {
-    grid-template-columns: 1fr;
-  }
-
-  .cb-timeline-section {
-    display: none;
-  }
-
-  body>*:not(.country-brief-overlay) {
-    display: none !important;
   }
 }
 
@@ -31910,42 +31815,6 @@ body.map-width-resizing {
     min-width: 40px;
     min-height: 28px;
   }
-}
-
-/* Media Perspective panel */
-.media-perspective { display: flex; flex-direction: column; gap: 8px; font-size: calc(12px * var(--wm-panel-effective-scale, 1)); color: var(--text); }
-.media-perspective-body { display: flex; flex-direction: column; gap: 8px; padding: 0 8px; }
-.media-perspective-pro { margin-left: 4px; font-family: var(--font-mono); font-size: calc(9px * var(--wm-panel-effective-scale, 1)); color: var(--accent); }
-.media-perspective-card { display: flex; flex-direction: column; gap: 4px; padding: 8px; background: var(--overlay-subtle); border: 1px solid var(--border-subtle); border-radius: var(--radius-sm); }
-.media-perspective-card-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 2px 8px; }
-.media-perspective-headline { color: var(--text); text-decoration: none; line-height: 1.35; }
-a.media-perspective-headline:hover { color: var(--accent); text-decoration: underline; }
-.media-perspective-card-head > .media-perspective-headline { font-weight: var(--fw-strong); }
-.media-perspective-meta { flex-shrink: 0; white-space: nowrap; font-family: var(--font-mono); font-size: calc(10px * var(--wm-panel-effective-scale, 1)); color: var(--text-dim); }
-.media-perspective-subhead { font-size: calc(10px * var(--wm-panel-effective-scale, 1)); text-transform: uppercase; letter-spacing: var(--tracking-caps); color: var(--text-muted); }
-.media-perspective-rows { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 3px; }
-.media-perspective-row { display: flex; flex-wrap: wrap; gap: 0 8px; align-items: baseline; }
-.media-perspective-label { flex-shrink: 0; color: var(--text); font-weight: var(--fw-strong); }
-.media-perspective-outlets, .media-perspective-outlet { color: var(--text-dim); }
-.media-perspective-outlets { min-width: 0; overflow-wrap: anywhere; }
-.media-perspective-outlet { flex-shrink: 0; font-size: calc(11px * var(--wm-panel-effective-scale, 1)); }
-.media-perspective-missing { color: var(--text-dim); }
-.media-perspective-divergent { display: flex; flex-direction: column; gap: 4px; padding-top: 4px; border-top: 1px solid var(--border-subtle); }
-.media-perspective-divergent-item { display: flex; flex-direction: column; gap: 1px; }
-.media-perspective-terms { font-size: calc(11px * var(--wm-panel-effective-scale, 1)); color: var(--text-muted); }
-.media-perspective-framing { color: var(--text-dim); }
-.media-perspective-empty, .media-perspective-note { color: var(--text-dim); padding: 4px 0; }
-.media-perspective-notice { padding: 6px 8px; border: 1px solid var(--border); border-left: 2px solid var(--accent); color: var(--text); border-radius: var(--radius-sm); }
-.media-perspective-picker { display: flex; align-items: center; gap: 8px; color: var(--text-dim); }
-.media-perspective-select { flex: 1; min-width: 0; }
-.media-perspective-retry { padding: 2px 8px; background: transparent; color: var(--accent); border: 1px solid var(--border); border-radius: var(--radius-sm); font: inherit; cursor: pointer; }
-.media-perspective-method { color: var(--text-dim); font-size: calc(11px * var(--wm-panel-effective-scale, 1)); }
-.media-perspective-method summary { cursor: pointer; color: var(--text-muted); }
-.media-perspective-method p { margin: 4px 0 0; line-height: 1.4; }
-.media-perspective-gate { padding: 16px 8px; }
-@media (max-width: 768px) {
-  .media-perspective-row { flex-direction: column; gap: 0; }
-  .media-perspective-card-head { flex-direction: column; gap: 2px; }
 }
 
 /* ==========================================================================

@@ -3,7 +3,6 @@ import { COUNTRY_SIGNAL_PATH, COUNTRY_SIGNAL_BYTES, COUNTRY_SIGNAL_WIRE_FAMILIES
 import { combineAbortSignals } from './timeout-signal';
 import { CountrySectionError } from './country-brief-error';
 import { IS_EMBEDDED_PREVIEW } from '@/utils/embedded-preview';
-import type { createHostCountryFetch } from './country-brief-host-transport';
 import { ClimateServiceClient, IntelligenceServiceClient, MarketServiceClient, MilitaryServiceClient, MaritimeServiceClient, EconomicServiceClient, TradeServiceClient, SupplyChainServiceClient, ResilienceServiceClient, ScorecardServiceClient, PredictionServiceClient } from '@/services/generated-rpc-clients';
 import { getRpcBaseUrl } from '@/services/rpc-client';
 import { premiumFetch } from '@/services/premium-fetch';
@@ -155,9 +154,4 @@ async function fetchWebsiteCountrySignals(input: RequestInfo | URL, init?: Reque
     }
     return new Response(text, { status: response.status, statusText: response.statusText, headers: response.headers });
   } finally { void reader.cancel().catch(() => {}); }
-}
-
-export async function createHostCountryBriefSource(call: Parameters<typeof createHostCountryFetch>[0]) {
-  const { createHostCountryFetch } = await import('./country-brief-host-transport');
-  return createCountryBriefSource(createHostCountryFetch(call), 'host');
 }

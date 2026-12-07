@@ -22,11 +22,6 @@ import {
 } from './shared/vercel-skew-protection';
 import { VARIANT_META, type VariantMeta } from './src/config/variant-meta';
 import { CLIENT_COMPAT } from './src/bootstrap/client-compat';
-import {
-  WEB_DASHBOARD_VARIANTS,
-  renderVariantDashboardHtml,
-  variantDashboardFileName,
-} from './src/config/variant-dashboard-html';
 // Single source of truth for the RSS proxy allowlist — the dev-server proxy
 // below reuses the SAME www-tolerant predicate the Edge handler enforces
 // (api/rss-proxy.js) so dev and prod agree on allow/deny. Previously a
@@ -161,11 +156,10 @@ const PANEL_CLUSTER: Record<string, PanelChunkName> = {
   // in this cluster — splitting them across clusters caused TDZ on init.
   ChatAnalyst: 'panels-intel', CII: 'panels-intel',
   Cascade: 'panels-intel', Correlation: 'panels-intel',
-  CountryBrief: 'panels-intel', CountryBriefPage: 'panels-intel',
+  CountryBrief: 'panels-intel',
   CountryDeepDive: 'panels-intel',
   CrossSourceSignals: 'panels-intel', CustomWidget: 'panels-intel',
   Deduction: 'panels-intel',
-  MediaPerspective: 'panels-intel',
   DisasterCorrelation: 'panels-intel',
   EconomicCorrelation: 'panels-intel',
   EscalationCorrelation: 'panels-intel',
@@ -203,7 +197,7 @@ function panelKeyForComponentId(id: string): string | null {
   if (!match) return null;
   const fileBase = match[1];
   if (fileBase === 'Panel') return null;
-  if (fileBase === 'CountryBriefPage' || fileBase === 'RegionalIntelligenceBoard') return fileBase;
+  if (fileBase === 'RegionalIntelligenceBoard') return fileBase;
   if (fileBase.endsWith('Panel')) return fileBase.slice(0, -'Panel'.length);
   return null;
 }
@@ -462,38 +456,6 @@ function chunkSizeWarningPolicyPlugin(): Plugin {
           sizeBytes: Buffer.byteLength(output.code),
         });
         if (warning) this.warn(warning);
-      }
-    },
-  };
-}
-
-// Emit dashboard-<variant>.html siblings of dashboard.html for the variant
-// subdomains (#4996). The web deployment serves the 'full' build to every
-// host, so tech/finance/commodity/happy/energy.worldmonitor.app/dashboard
-// shipped full-brand meta and a cross-host canonical pointing at www —
-// crawlers saw five duplicate pages that all declared themselves NOT to be
-// the sitemap URL they were fetched from. vercel.json host-based rewrites
-// map each variant host's /dashboard to its generated file. Runs in
-// generateBundle AFTER dashboardHtmlOutputPlugin (both enforce: 'post',
-// registered later in the plugins array) so it reads the final renamed +
-// stylesheet-deferred dashboard.html; emitted via emitFile so
-// brotliPrecompressPlugin picks the files up like any other asset.
-function variantDashboardHtmlPlugin(): Plugin {
-  return {
-    name: 'wm-variant-dashboard-html',
-    apply: 'build',
-    enforce: 'post',
-    generateBundle(_options, bundle) {
-      const dashboard = bundle['dashboard.html'];
-      if (!dashboard || dashboard.type !== 'asset' || typeof dashboard.source !== 'string') {
-        throw new Error('[vite] wm-variant-dashboard-html expected dashboard.html asset (must run after wm-dashboard-html-output)');
-      }
-      for (const variant of WEB_DASHBOARD_VARIANTS) {
-        this.emitFile({
-          type: 'asset',
-          fileName: variantDashboardFileName(variant),
-          source: renderVariantDashboardHtml(dashboard.source, variant),
-        });
       }
     },
   };
@@ -1114,8 +1076,8 @@ export default defineConfig(({ mode, command }) => {
   // Installed before any dev handler loads, so every server-side fetch is guarded.
   if (isOfflineE2E) installE2eOutboundFetchGuard();
   const isDesktopBuild = process.env.VITE_DESKTOP_RUNTIME === '1';
-  const activeVariant = process.env.VITE_VARIANT || 'full';
-  const activeMeta = VARIANT_META[activeVariant] || VARIANT_META.full;
+  const activeVariant = process.env.VITE_VARIANT || 'finance';
+  const activeMeta = VARIANT_META[activeVariant] || VARIANT_META.finance;
   // Production deploys never publish maps; see shared/source-map-policy.ts.
   const emitPublicSourceMaps = shouldEmitPublicSourceMaps(process.env);
   // Sentry source-map upload. Gated on the token so a build without it (local,
@@ -1216,10 +1178,6 @@ export default defineConfig(({ mode, command }) => {
       dashboardPrecache.plugin,
       chunkSizeWarningPolicyPlugin(),
       !isDesktopBuild && dashboardHtmlOutputPlugin(),
-      // Variant subdomain SEO pages only make sense on the web deployment,
-      // which is always the 'full' build (variant selection is runtime by
-      // hostname). Desktop and dedicated VITE_VARIANT builds skip it.
-      !isDesktopBuild && activeVariant === 'full' && variantDashboardHtmlPlugin(),
       webMcpDevSecurityHeadersPlugin(),
       polymarketPlugin(),
       rssProxyPlugin(),

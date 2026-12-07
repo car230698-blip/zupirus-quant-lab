@@ -119,15 +119,8 @@ export function buildResourceContent(content, mimeType) {
     : { mimeType, blob: content.toString('base64') };
 }
 
-// Agent Plugins 1.0.0 requires skills/<name>/SKILL.md to resolve to a regular
-// file. Git symlinks become one-line relative paths on Windows
-// (`core.symlinks=false`) and in zip extracts, so the plugin would ship no
-// valid recipes. Materialize regular files from the well-known sources, but
-// rewrite checkout-specific API hosts (`*.worldmonitor.app/api/`) to the
-// public site origin already advertised by plugin.json. That keeps the
-// portable package off Vite env hosts that secret scanners treat as
-// credentials when they appear in newly added files.
-//
+// Materialize the skill recipes as regular files so Windows checkouts and
+// archive extracts can read them. Normalize API hostnames to the public site.
 // The apex is rewritten too (#7660): `/api/*` is not on the Cloudflare
 // apex-exemption list, so an apex REST example 301s and the documented
 // `curl -s` (no -L) against it returns an empty body. www is the only host

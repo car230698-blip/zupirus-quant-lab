@@ -58,8 +58,6 @@
     { "source": "/id", "destination": "/id/", "permanent": true },
     { "source": "/ja", "destination": "/ja/", "permanent": true },
     { "source": "/pricing", "destination": "/pro#pricing", "permanent": true },
-    { "source": "/chatgpt", "destination": "https://chatgpt.com/plugins/plugin_asdk_app_6ae6004c179c81918401363068a661ba", "permanent": false },
-    { "source": "/chatgpt/", "destination": "https://chatgpt.com/plugins/plugin_asdk_app_6ae6004c179c81918401363068a661ba", "permanent": false },
     { "source": "/blog", "destination": "/blog/", "permanent": true },
     { "source": "/blog/posts", "destination": "/blog/", "permanent": true },
     { "source": "/blog/posts/:slug([a-z0-9-]+)", "destination": "/blog/posts/:slug/", "permanent": true },
@@ -152,7 +150,6 @@
   ],
   "rewrites": [
     { "source": "/", "has": [{ "type": "host", "value": "^app\\.zupirus\\.com$" }], "destination": "/dashboard.html" },
-    { "source": "/plugin/assets/boot-:attempt([0-9]+)/:asset([a-zA-Z0-9_.-]+\\.js)", "destination": "/plugin/assets/:asset" },
     { "source": "/robots.txt", "has": [{ "type": "host", "value": "^(?:tech|finance|commodity|happy|energy)\\.worldmonitor\\.app$" }], "destination": "/robots.variant.txt" },
     { "source": "/robots.txt", "has": [{ "type": "host", "value": "^api\\.worldmonitor\\.app$" }], "destination": "/robots.api.txt" },
     { "source": "/robots.txt", "destination": "/robots.www.txt" },
@@ -309,16 +306,6 @@
         { "key": "Access-Control-Allow-Origin", "value": "*" },
         { "key": "Cache-Control", "value": "public, max-age=3600" },
         { "key": "Link", "value": "<https://www.worldmonitor.app/openapi.json>; rel=\"canonical\"" },
-        { "key": "X-Robots-Tag", "value": "noindex, follow" }
-      ]
-    },
-    {
-      "source": "/plugin.json",
-      "headers": [
-        { "key": "Content-Type", "value": "application/json; charset=utf-8" },
-        { "key": "Access-Control-Allow-Origin", "value": "*" },
-        { "key": "Cache-Control", "value": "public, max-age=3600" },
-        { "key": "Link", "value": "<https://www.worldmonitor.app/plugin.json>; rel=\"canonical\"" },
         { "key": "X-Robots-Tag", "value": "noindex, follow" }
       ]
     },
@@ -887,19 +874,6 @@
         { "key": "CDN-Cache-Control", "value": "public, s-maxage=600, stale-while-revalidate=60" },
         { "key": "Vercel-CDN-Cache-Control", "value": "public, s-maxage=600, stale-while-revalidate=60" },
         { "key": "Link", "value": "</.well-known/api-catalog>; rel=\"api-catalog\"; type=\"application/linkset+json\", </openapi.json>; rel=\"service-desc\"; type=\"application/json\", </openapi.yaml>; rel=\"service-desc\"; type=\"application/vnd.oai.openapi\", </docs/documentation>; rel=\"service-doc\"; type=\"text/html\", </api/health?compact=1>; rel=\"status\"; type=\"application/json\", </.well-known/oauth-protected-resource>; rel=\"http://www.iana.org/assignments/relation/oauth-protected-resource\", </.well-known/oauth-authorization-server>; rel=\"http://www.iana.org/assignments/relation/oauth-authorization-server\", </.well-known/mcp/server-card.json>; rel=\"mcp-server-card\"; anchor=\"https://worldmonitor.app/mcp\", </.well-known/mcp/docs-server-card.json>; rel=\"mcp-server-card\"; anchor=\"/docs/mcp\", </.well-known/agent-skills/index.json>; rel=\"agent-skills-index\"; type=\"application/json\", </api-versioning.md>; rel=\"deprecation\"; type=\"text/markdown\"" }
-      ]
-    },
-    {
-      "source": "/plugin/(.*)",
-      "headers": [
-        { "key": "Access-Control-Allow-Origin", "value": "*" },
-        { "key": "X-Robots-Tag", "value": "noindex" }
-      ]
-    },
-    {
-      "source": "/plugin/assets/(.*)",
-      "headers": [
-        { "key": "Cache-Control", "value": "public, max-age=31536000, immutable" }
       ]
     },
     {

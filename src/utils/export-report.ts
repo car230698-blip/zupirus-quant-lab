@@ -5,16 +5,8 @@
  * v1 is a DATA report, not a dashboard screenshot: WebGL canvases serialize
  * blank through `outerHTML` and lazily-mounted panels serialize as
  * placeholders, so a visual clone is deferred. The document is printed through
- * the hidden-iframe pattern cloned from `CountryBriefPage.exportPdf`
- * (src/components/CountryBriefPage.ts:753-791) with two obligations the source
- * pattern does not carry:
- *
- *   1. It renders RAW feed strings (titles, source names) rather than
- *      already-rendered DOM, so every interpolated value goes through
- *      `escapeReportHtml` and every href through `safeReportUrl`.
- *   2. It fails LOUDLY — `printReportDocument` rejects on a null iframe
- *      document or a `print()` throw so the caller can surface a toast. The
- *      source pattern returns silently.
+ * a hidden iframe. Feed titles and source names are escaped, links are
+ * validated, and print failures reject so callers can show an error.
  *
  * Zero runtime imports (type-only imports are erased) so the builder is
  * unit-testable under `tsx --test` without a DOM.

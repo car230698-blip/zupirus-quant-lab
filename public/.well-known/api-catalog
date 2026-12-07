@@ -94,11 +94,6 @@
           "href": "https://www.worldmonitor.app/api-versioning.md",
           "type": "text/markdown",
           "title": "World Monitor REST versioning and deprecation policy (machine-readable)"
-        },
-        {
-          "href": "https://www.worldmonitor.app/plugin.json",
-          "type": "application/json",
-          "title": "World Monitor Agent Plugins manifest (plugin.json)"
         }
       ],
       "status": [
