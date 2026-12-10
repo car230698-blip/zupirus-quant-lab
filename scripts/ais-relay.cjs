@@ -4193,6 +4193,118 @@ async function seedCommodityQuotes() {
   return quotes.length;
 }
 
+let _lastGoldExtendedSeedAt = 0;
+const GOLD_EXTENDED_INTERVAL_MS = 15 * 60 * 1000;
+
+async function seedGoldExtended() {
+  if (Date.now() - _lastGoldExtendedSeedAt < GOLD_EXTENDED_INTERVAL_MS) return 0;
+  try {
+    const fetch1y = async (symbol) => {
+      const parsed = await fetchYahooChartDirect(symbol, '?range=1y&interval=1d');
+      const r = parsed?.chart?.chart?.result?.[0];
+      if (!r || parsed.price == null) return null;
+      const meta = r.meta || {};
+      const ts = r.timestamp || [];
+      const closes = r.indicators?.quote?.[0]?.close || [];
+      const history = ts
+        .map((t, i) => ({ d: new Date(t * 1000).toISOString().slice(0, 10), c: _finiteObservation(closes[i]) }))
+        .filter((p) => p.c != null);
+      const lastTradeAt = meta.regularMarketTime;
+      return {
+        symbol,
+        price: parsed.price,
+        priceAt: Number.isFinite(lastTradeAt) && lastTradeAt > 0 ? lastTradeAt * 1000 : undefined,
+        dayHigh: _finiteObservation(meta.regularMarketDayHigh),
+        dayLow: _finiteObservation(meta.regularMarketDayLow),
+        prevClose: previousSessionClose(parsed.chart) ?? _finiteObservation(meta.previousClose) ?? parsed.price,
+        history,
+      };
+    };
+    const computeReturns = (history, cur) => {
+      if (!history.length || !Number.isFinite(cur)) return { w1: 0, m1: 0, ytd: 0, y1: 0 };
+      const byAgo = (days) => history[Math.max(0, history.length - 1 - days)]?.c;
+      const firstYr = history.find((p) => p.d.startsWith(String(new Date().getUTCFullYear())))?.c ?? history[0].c;
+      const pct = (from) => (from ? +(((cur - from) / from) * 100).toFixed(2) : 0);
+      return { w1: pct(byAgo(5)), m1: pct(byAgo(21)), ytd: pct(firstYr), y1: pct(history[0].c) };
+    };
+    const computeRange52w = (history, cur) => {
+      if (!history.length) return { hi: 0, lo: 0, positionPct: 0 };
+      const cs = history.map((p) => p.c);
+      const hi = Math.max(...cs);
+      const lo = Math.min(...cs);
+      const span = hi - lo;
+      return { hi: +hi.toFixed(2), lo: +lo.toFixed(2), positionPct: span > 0 ? +(((cur - lo) / span) * 100).toFixed(1) : 50 };
+    };
+    const dailyRets = (h) => {
+      const out = [];
+      for (let i = 1; i < h.length; i++) if (h[i - 1].c > 0) out.push((h[i].c - h[i - 1].c) / h[i - 1].c);
+      return out;
+    };
+    const pearson = (aArr, bArr) => {
+      const n = Math.min(aArr.length, bArr.length);
+      if (n < 5) return 0;
+      const a = aArr.slice(-n);
+      const b = bArr.slice(-n);
+      const mA = a.reduce((s, v) => s + v, 0) / n;
+      const mB = b.reduce((s, v) => s + v, 0) / n;
+      let num = 0, dA = 0, dB = 0;
+      for (let i = 0; i < n; i++) {
+        const da = a[i] - mA, db = b[i] - mB;
+        num += da * db; dA += da * da; dB += db * db;
+      }
+      const den = Math.sqrt(dA * dB);
+      return den > 0 ? +(num / den).toFixed(3) : 0;
+    };
+
+    const goldChart = await fetch1y('GC=F');
+    await sleep(200);
+    const silverChart = await fetch1y('SI=F');
+    const goldRets30 = goldChart ? dailyRets(goldChart.history).slice(-30) : [];
+    const drivers = [];
+    for (const cfg of [{ symbol: '^TNX', label: 'US 10Y Yield' }, { symbol: 'DX-Y.NYB', label: 'DXY' }]) {
+      await sleep(200);
+      const ch = await fetch1y(cfg.symbol);
+      if (!ch || ch.price == null) continue;
+      const chg = ch.prevClose ? ((ch.price - ch.prevClose) / ch.prevClose) * 100 : 0;
+      drivers.push({
+        symbol: cfg.symbol,
+        label: cfg.label,
+        value: +ch.price.toFixed(2),
+        priceAt: ch.priceAt,
+        changePct: +chg.toFixed(2),
+        correlation30d: pearson(goldRets30, dailyRets(ch.history).slice(-30)),
+      });
+    }
+    const build = (ch) => (!ch || ch.price == null ? null : {
+      price: ch.price,
+      priceAt: ch.priceAt,
+      dayHigh: ch.dayHigh ?? 0,
+      dayLow: ch.dayLow ?? 0,
+      prevClose: ch.prevClose ?? 0,
+      returns: computeReturns(ch.history, ch.price),
+      range52w: computeRange52w(ch.history, ch.price),
+    });
+    const extended = {
+      updatedAt: new Date().toISOString(),
+      gold: build(goldChart),
+      silver: build(silverChart),
+      drivers,
+    };
+    if (extended.gold && (extended.silver || drivers.length > 0)) {
+      const recordCount = 1 + (extended.silver ? 1 : 0) + drivers.length;
+      const fetchedAt = Date.now();
+      const ok1 = await envelopeWrite('market:gold-extended:v1', extended, MARKET_SEED_TTL, { fetchedAt, recordCount, sourceVersion: 'relay-gold-extended' });
+      const ok2 = await upstashSet('seed-meta:market:gold-extended', { fetchedAt, recordCount }, 604800);
+      _lastGoldExtendedSeedAt = fetchedAt;
+      console.log(`[Gold] Seeded gold-extended (${recordCount} records, redis: ${ok1 && ok2 ? 'OK' : 'PARTIAL'})`);
+      return recordCount;
+    }
+  } catch (err) {
+    console.warn('[Gold] seedGoldExtended error:', err?.message || err);
+  }
+  return 0;
+}
+
 async function seedSectorSummary() {
   const sectors = [];
 
@@ -4766,6 +4878,7 @@ async function seedAllMarketDataOnce() {
   }
   if (!equitySkipped) q = await seedMarketQuotes();
   const c = await seedCommodityQuotes();
+  await seedGoldExtended();
   const s = await seedSectorSummary();
   const g = await seedGulfQuotes();
   const e = await seedEtfFlows();

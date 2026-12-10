@@ -119,8 +119,14 @@ services:
           retry=43200
           node scripts/seed-economic-calendar.mjs || retry=900
           node scripts/seed-ecb-fx-rates.mjs || retry=900
+          node scripts/seed-bis-data.mjs || retry=900
+          node scripts/seed-gold-cb-reserves.mjs || retry=900
+          node scripts/seed-gold-etf-flows.mjs || retry=900
           if [ -n "$$FRED_API_KEY" ]; then
             node scripts/seed-fred-rates.mjs || retry=900
+          fi
+          if [ -n "$$FINNHUB_API_KEY" ]; then
+            node scripts/seed-earnings-calendar.mjs || retry=900
           fi
           sleep "$$retry"
         done
@@ -131,6 +137,7 @@ services:
       UPSTASH_REDIS_REST_TOKEN: "${REDIS_TOKEN:?REDIS_TOKEN required — generate with: openssl rand -hex 32}"
       UPSTASH_ALLOW_INSECURE_HTTP: "true"
       FRED_API_KEY: "${FRED_API_KEY:-}"
+      FINNHUB_API_KEY: "${FINNHUB_API_KEY:-}"
     depends_on:
       redis-rest:
         condition: service_started
