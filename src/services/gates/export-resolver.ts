@@ -304,6 +304,14 @@ export function isExportGateActive(): boolean {
 export function primeExportGateActivation(fetchImpl?: CatalogFetch): Promise<boolean> {
   if (activationProbe) return activationProbe;
 
+  const hasBillingBackend = Boolean(
+    (import.meta as { env?: { VITE_CONVEX_URL?: string } }).env?.VITE_CONVEX_URL,
+  );
+  if (!fetchImpl && !hasBillingBackend) {
+    gateActive = false;
+    return Promise.resolve(false);
+  }
+
   const doFetch: CatalogFetch = fetchImpl ?? ((...args) => globalThis.fetch(...args));
   // `null` = transient failure (offline, blocked, non-2xx, timed out) — the
   // gate stays inactive (fail-open) but the probe is NOT cached, so the next

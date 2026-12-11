@@ -1699,6 +1699,11 @@ export function createDomainGateway(
       (request.method === 'GET' || request.method === 'HEAD') &&
       pathname === COUNTRY_INTEL_BRIEF_PATH &&
       process.env.LOCAL_API_MODE === 'docker';
+    const isDockerSelfHostSummarize =
+      request.method === 'POST' &&
+      pathname === '/api/news/v1/summarize-article' &&
+      process.env.LOCAL_API_MODE === 'docker';
+    const isDockerSelfHostLlmRoute = isDockerSelfHostCountryBrief || isDockerSelfHostSummarize;
     const needsLegacyProBearerGate = !internalMcpVerified && !isPublicNoAuthRpc && PREMIUM_RPC_PATHS.has(pathname) && !isTierGated;
     const isProFreshCacheRpc = PRO_FRESH_CACHE_RPC_PATHS.has(pathname);
     const needsProFreshnessResolution =
@@ -1743,7 +1748,7 @@ export function createDomainGateway(
       ? { valid: true, required: false }
       : ((await validateApiKey(request, {
           forceKey: ((isTierGated && !sessionUserId) || needsLegacyProBearerGate)
-            && !isDockerSelfHostCountryBrief,
+            && !isDockerSelfHostLlmRoute,
         })) as { valid: boolean; required: boolean; error?: string; kind?: 'enterprise' | 'session' | 'user'; credential?: string });
 
     // User-owned API keys (wm_ prefix): when the static WORLDMONITOR_VALID_KEYS
@@ -1764,7 +1769,7 @@ export function createDomainGateway(
     let userKeyPrincipal: UserKeyPrincipal | null = null;
     const wmKey = getHeaderApiKey(request);
     const dockerSelfHostSessionAuthorized =
-      isDockerSelfHostCountryBrief &&
+      isDockerSelfHostLlmRoute &&
       keyCheck.valid &&
       !keyCheck.required &&
       keyCheck.kind === 'session';

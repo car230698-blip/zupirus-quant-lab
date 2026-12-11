@@ -192,7 +192,8 @@ export async function summarizeArticle(
   req: SummarizeArticleRequest,
 ): Promise<SummarizeArticleResponse> {
   const premiumIdentity = await resolvePremiumCallerIdentity(ctx.request);
-  const isPremium = premiumIdentity.isPremium;
+  const isDockerSelfHost = process.env.LOCAL_API_MODE === 'docker';
+  const isPremium = premiumIdentity.isPremium || isDockerSelfHost;
   const { provider: requestedProvider, mode = 'brief', geoContext = '', variant = 'full', lang = 'en' } = req;
   // A restricted caller is served by their whole policy chain, in order,
   // whatever provider the client fallback chain named; the default chain is
@@ -205,9 +206,16 @@ export async function summarizeArticle(
   const aiRouting = await resolveAiRouting(ctx.request, premiumIdentity.userId);
   const routingPolicy = toLlmRoutingPolicy(aiRouting);
   const policyChain = routingPolicy ? resolveProviderChain({ routingPolicy }) : null;
+  const resolvedRequestedProvider =
+    isDockerSelfHost &&
+    isDefaultChainProvider(requestedProvider) &&
+    getProviderCredentials(requestedProvider) === null &&
+    getProviderCredentials('generic') !== null
+      ? 'generic'
+      : requestedProvider;
   const provider = policyChain
     ? (policyChain.find((name) => getProviderCredentials(name) !== null) ?? policyChain[0] ?? '')
-    : requestedProvider;
+    : resolvedRequestedProvider;
   // Only a policy chain or a default-chain name may resolve credentials; any
   // other client-named provider is reported as unknown (#8885).
   const providerIsSelectable = policyChain !== null || isDefaultChainProvider(provider);

@@ -6,6 +6,10 @@ export function imageryCountries(): string[] {
   return [];
 }
 
-export async function buildWatchedSiteImagery(..._args: unknown[]): Promise<{ section: string; sources: string[]; degraded: boolean }> {
+export async function buildWatchedSiteImagery(
+  _iso2?: string | null,
+  _userQuery?: string,
+  _instrumentTerms?: readonly string[],
+): Promise<{ section: string; sources: string[]; degraded: boolean }> {
   return { section: '', sources: [], degraded: false };
 }
