@@ -6574,10 +6574,22 @@ function startDigestBuildWatch() {
 // catalog places a feed in, so every catalog feed is fetched whether or not a
 // reader requests its language (scripts/lib/news-digest-warm.cjs).
 // ─────────────────────────────────────────────────────────────
-const DIGEST_WARM_CELLS = requireShared('news-digest-warm-cells.json');
+function resolveDigestWarmCells(defaultCells, rawFilter = process.env.NEWS_DIGEST_WARM_CELLS) {
+  if (!rawFilter || !String(rawFilter).trim()) return defaultCells;
+  const trimmed = String(rawFilter).trim().toLowerCase();
+  if (trimmed === 'none' || trimmed === 'off' || trimmed === 'false') return [];
+  const parsed = [];
+  for (const token of trimmed.split(',')) {
+    const [edition, lang] = token.trim().split(':');
+    if (edition && lang) parsed.push({ edition, lang });
+  }
+  return parsed.length > 0 ? parsed : defaultCells;
+}
+const DIGEST_WARM_CELLS = resolveDigestWarmCells(requireShared('news-digest-warm-cells.json'));
 let digestWarmInFlight = false;
 
 async function seedDigestWarm() {
+  if (DIGEST_WARM_CELLS.length === 0) return;
   if (digestWarmInFlight) {
     console.log('[DigestWarm] Previous cycle still running, skipping');
     return;
@@ -6585,8 +6597,10 @@ async function seedDigestWarm() {
   digestWarmInFlight = true;
   const startedAt = Date.now();
   try {
+    const spreadMs = Math.min(DIGEST_WARM_SPREAD_MS, Math.max(0, (DIGEST_WARM_CELLS.length - 1) * 15_000));
     const results = await runDigestWarmCycle(DIGEST_WARM_CELLS, {
       fetchCell: (cell) => fetchDigestWarmCell(cell, { userAgent: CHROME_UA, relayKey: RELAY_API_KEY }),
+      spreadMs,
     });
     const summary = summarizeDigestWarmCycle(results, { fetchedAt: Date.now(), durMs: Date.now() - startedAt });
     console.log(
@@ -6609,6 +6623,10 @@ async function seedDigestWarm() {
 function startDigestWarmLoop() {
   if (!UPSTASH_ENABLED) {
     console.log('[DigestWarm] Disabled (no Upstash Redis)');
+    return;
+  }
+  if (DIGEST_WARM_CELLS.length === 0) {
+    console.log('[DigestWarm] Disabled via NEWS_DIGEST_WARM_CELLS');
     return;
   }
   console.log(`[DigestWarm] Warm loop starting (${DIGEST_WARM_CELLS.length} cells, interval ${DIGEST_WARM_INTERVAL_MS / 1000 / 60}min)`);
