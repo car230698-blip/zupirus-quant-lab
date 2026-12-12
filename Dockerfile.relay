@@ -220,6 +220,7 @@ COPY scripts/_intel-history-collectors.mjs ./scripts/_intel-history-collectors.m
 COPY scripts/_seed-history.mjs ./scripts/_seed-history.mjs
 COPY scripts/lib/intel-history-cost.mjs ./scripts/lib/intel-history-cost.mjs
 COPY scripts/_html-entities.mjs ./scripts/_html-entities.mjs
+COPY scripts/seed-portwatch.mjs ./scripts/seed-portwatch.mjs
 COPY scripts/seed-chokepoint-flows.mjs ./scripts/seed-chokepoint-flows.mjs
 COPY scripts/seed-ember-electricity.mjs ./scripts/seed-ember-electricity.mjs
 COPY scripts/seed-yield-curve-au.mjs ./scripts/seed-yield-curve-au.mjs

@@ -4398,8 +4398,6 @@ const GULF_SYMBOLS = [
   { symbol: 'DFMGI.AE', name: 'Dubai Financial Market', country: 'UAE', flag: '\u{1F1E6}\u{1F1EA}', type: 'index' },
   { symbol: 'UAE', name: 'Abu Dhabi (iShares)', country: 'UAE', flag: '\u{1F1E6}\u{1F1EA}', type: 'index' },
   { symbol: 'QAT', name: 'Qatar (iShares)', country: 'Qatar', flag: '\u{1F1F6}\u{1F1E6}', type: 'index' },
-  { symbol: 'GULF', name: 'Gulf Dividend (WisdomTree)', country: 'Kuwait', flag: '\u{1F1F0}\u{1F1FC}', type: 'index' },
-  { symbol: '^MSM', name: 'Muscat MSM 30', country: 'Oman', flag: '\u{1F1F4}\u{1F1F2}', type: 'index' },
   { symbol: 'SARUSD=X', name: 'Saudi Riyal', country: 'Saudi Arabia', flag: '\u{1F1F8}\u{1F1E6}', type: 'currency' },
   { symbol: 'AEDUSD=X', name: 'UAE Dirham', country: 'UAE', flag: '\u{1F1E6}\u{1F1EA}', type: 'currency' },
   { symbol: 'QARUSD=X', name: 'Qatari Riyal', country: 'Qatar', flag: '\u{1F1F6}\u{1F1E6}', type: 'currency' },
@@ -17095,10 +17093,18 @@ server.listen(PORT, RELAY_BIND_HOST, () => {
   startCorridorRiskSeedLoop();
   startUsniFleetSeedLoop();
   startShippingStressSeedLoop();
-  startSocialVelocitySeedLoop();
-  startWsbTickersSeedLoop();
+  if ((process.env.REDDIT_POLL_ENABLED ?? 'true').toLowerCase() !== 'false') {
+    startSocialVelocitySeedLoop();
+    startWsbTickersSeedLoop();
+  } else {
+    console.log('[Relay] Reddit social/WSB polls disabled via REDDIT_POLL_ENABLED=false');
+  }
   startChokepointFlowsSeedLoop();
-  startAuYieldCurveSeedLoop();
+  if ((process.env.AU_YIELD_FALLBACK_ENABLED ?? 'true').toLowerCase() !== 'false') {
+    startAuYieldCurveSeedLoop();
+  } else {
+    console.log('[Relay] RBA AU yield fallback disabled via AU_YIELD_FALLBACK_ENABLED=false');
+  }
   startPizzintSeedLoop();
   startDodoPriceSeedLoop();
 });

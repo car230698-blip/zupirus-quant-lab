@@ -103,6 +103,8 @@ services:
       WORLDMONITOR_RELAY_KEY: "${WORLDMONITOR_RELAY_KEY:-}"
       NEWS_DIGEST_WARM_CELLS: "${NEWS_DIGEST_WARM_CELLS:-finance:vi,finance:en}"
       OREF_POLL_ENABLED: "${OREF_POLL_ENABLED:-false}"
+      REDDIT_POLL_ENABLED: "${REDDIT_POLL_ENABLED:-false}"
+      AU_YIELD_FALLBACK_ENABLED: "${AU_YIELD_FALLBACK_ENABLED:-false}"
       PORT: "3004"
     depends_on:
       redis-rest:
@@ -119,6 +121,7 @@ services:
       - |
         while :; do
           retry=43200
+          node scripts/seed-portwatch.mjs || retry=900
           node scripts/seed-economic-calendar.mjs || retry=900
           node scripts/seed-ecb-fx-rates.mjs || retry=900
           node scripts/seed-bis-data.mjs || retry=900
