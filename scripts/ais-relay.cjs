@@ -108,12 +108,14 @@ const {
   buildPassEditions,
   alertLatency,
   formatAlertLatency,
+  resolveClassifyApiBase,
 } = require('./lib/classify-digest-request.cjs');
 const {
   DIGEST_WARM_ACTIVATION_KEY,
   DIGEST_WARM_HEARTBEAT_KEY,
   DIGEST_WARM_HEARTBEAT_TTL_SECONDS,
   DIGEST_WARM_INTERVAL_MS,
+  DIGEST_WARM_SPREAD_MS,
   fetchDigestWarmCell,
   runDigestWarmCycle,
   shouldPublishDigestWarmHeartbeat,
@@ -6955,7 +6957,7 @@ function startMiddleEastStrikesV2Loop() {
 // so service statuses are always cached (TTL is 30 min).
 // ─────────────────────────────────────────────────────────────
 const SERVICE_STATUSES_SEED_INTERVAL_MS = 15 * 60 * 1000; // 15 min (TTL/2)
-const SERVICE_STATUSES_RPC_URL = 'https://api.worldmonitor.app/api/infrastructure/v1/list-service-statuses';
+const SERVICE_STATUSES_RPC_URL = `${resolveClassifyApiBase(process.env)}/api/infrastructure/v1/list-service-statuses`;
 
 async function seedServiceStatuses() {
   try {
@@ -8102,7 +8104,7 @@ function warmPingHeaders(extra = {}) {
 // keeps CDN caching from hiding the handler from the warm-ping loop.
 // ─────────────────────────────────────────────────────────────
 const CII_WARM_PING_INTERVAL_MS = 8 * 60 * 1000; // 8 min (live cache TTL is 10 min)
-const CII_RPC_URL = 'https://api.worldmonitor.app/api/intelligence/v1/get-risk-scores';
+const CII_RPC_URL = `${resolveClassifyApiBase(process.env)}/api/intelligence/v1/get-risk-scores`;
 
 function ciiWarmPingUrl() {
   return `${CII_RPC_URL}?_wm_warm_ping=${Date.now()}`;
@@ -8142,7 +8144,7 @@ function startCiiWarmPingLoop() {
 // seconds after the interval starts, so a 5-minute tick could land just before
 // expiry and re-read the cached reading on every other tick.
 const CHOKEPOINT_WARM_PING_INTERVAL_MS = 6 * 60 * 1000;
-const CHOKEPOINT_RPC_URL = 'https://api.worldmonitor.app/api/supply-chain/v1/get-chokepoint-status';
+const CHOKEPOINT_RPC_URL = `${resolveClassifyApiBase(process.env)}/api/supply-chain/v1/get-chokepoint-status`;
 
 async function seedChokepointWarmPing() {
   try {
@@ -8188,7 +8190,7 @@ function startChokepointWarmPingLoop() {
 // seed-meta on every live fetch; we just need to call it regularly.
 // ─────────────────────────────────────────────────────────────
 const CABLE_HEALTH_WARM_PING_INTERVAL_MS = 30 * 60 * 1000; // 30 min
-const CABLE_HEALTH_RPC_URL = 'https://api.worldmonitor.app/api/infrastructure/v1/get-cable-health';
+const CABLE_HEALTH_RPC_URL = `${resolveClassifyApiBase(process.env)}/api/infrastructure/v1/get-cable-health`;
 
 async function seedCableHealthWarmPing() {
   try {
@@ -15784,7 +15786,7 @@ async function getWidgetDataSessionToken() {
   if (widgetDataSession && widgetDataSession.exp - Date.now() > 5 * 60_000) return widgetDataSession.token;
   widgetDataSessionPending ??= (async () => {
     try {
-      const res = await fetch('https://api.worldmonitor.app/api/wm-session', {
+      const res = await fetch(`${resolveClassifyApiBase(process.env)}/api/wm-session`, {
         method: 'POST',
         headers: { 'User-Agent': 'WorldMonitor-WidgetAgent/1.0' },
         signal: AbortSignal.timeout(10_000),
@@ -17057,7 +17059,11 @@ server.listen(PORT, RELAY_BIND_HOST, () => {
       xState.lastError = `X poll startup failed: ${error?.message || String(error)}`;
       console.warn('[Relay] X poll startup failed:', error?.message || error);
     });
-  startOrefPollLoop();
+  if ((process.env.OREF_POLL_ENABLED ?? 'true').toLowerCase() !== 'false') {
+    startOrefPollLoop();
+  } else {
+    console.log('[Relay] OREF siren poll disabled via OREF_POLL_ENABLED=false');
+  }
   startUcdpSeedLoop();
   startMarketDataSeedLoop();
   // Aviation + NOTAM seeds — standalone Railway cron — scripts/seed-aviation.mjs

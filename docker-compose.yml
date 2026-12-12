@@ -102,6 +102,7 @@ services:
       API_BASE_URL: "${API_BASE_URL:-http://worldmonitor:8080}"
       WORLDMONITOR_RELAY_KEY: "${WORLDMONITOR_RELAY_KEY:-}"
       NEWS_DIGEST_WARM_CELLS: "${NEWS_DIGEST_WARM_CELLS:-finance:vi,finance:en}"
+      OREF_POLL_ENABLED: "${OREF_POLL_ENABLED:-false}"
       PORT: "3004"
     depends_on:
       redis-rest:
