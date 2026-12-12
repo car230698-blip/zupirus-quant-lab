@@ -121,7 +121,9 @@ services:
       - |
         while :; do
           retry=43200
+          node scripts/seed-chokepoint-baselines.mjs || retry=900
           node scripts/seed-portwatch.mjs || retry=900
+          node scripts/seed-chokepoint-flows.mjs || retry=900
           node scripts/seed-economic-calendar.mjs || retry=900
           node scripts/seed-ecb-fx-rates.mjs || retry=900
           node scripts/seed-bis-data.mjs || retry=900
