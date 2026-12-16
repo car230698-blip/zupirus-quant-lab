@@ -1,7 +1,13 @@
+:root {
+  --z-ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+}
+
 .zupirus-pulse-bar {
   flex: none;
   min-width: 0;
-  background: var(--surface);
+  background: color-mix(in srgb, var(--surface) 92%, transparent);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
   border-bottom: 1px solid var(--border);
   color: var(--text);
   z-index: 600;
@@ -33,13 +39,24 @@
   min-height: 29px;
   padding-inline: 9px;
   border: 1px solid transparent;
-  border-radius: 5px;
+  border-radius: 6px;
   background: transparent;
   color: var(--text-dim);
   font-size: 12px;
   font-weight: 650;
   white-space: nowrap;
   cursor: pointer;
+  transition-property: transform, background-color, border-color, color, box-shadow;
+  transition-duration: 150ms;
+  transition-timing-function: var(--z-ease-out);
+}
+
+.zupirus-workspace-view:active,
+.zupirus-workspace-action:active,
+.zupirus-chat-tools:active,
+.zupirus-pulse-pill:active,
+.zupirus-quick-tools button:active {
+  transform: scale(0.97);
 }
 
 .zupirus-workspace-view:hover,
@@ -88,20 +105,29 @@
   align-items: baseline;
   gap: 5px;
   min-height: 25px;
-  padding: 3px 7px;
+  padding: 3px 8px;
   border: 1px solid var(--border);
-  border-radius: 5px;
+  border-radius: 6px;
   background: var(--bg-secondary);
   color: var(--text);
   cursor: pointer;
   white-space: nowrap;
   font-size: 11px;
   font-variant-numeric: tabular-nums;
+  transition-property: transform, border-color, background-color, box-shadow;
+  transition-duration: 150ms;
+  transition-timing-function: var(--z-ease-out);
 }
 
-.zupirus-pulse-pill:hover,
+.zupirus-pulse-pill:hover {
+  border-color: #0b8464;
+  transform: translateY(-1px);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.08);
+}
+
 .zupirus-pulse-pill[aria-pressed='true'] {
   border-color: #0b8464;
+  box-shadow: 0 0 0 1px rgba(16, 185, 129, 0.28);
 }
 
 .zupirus-pulse-pill[data-stale='true'] {
@@ -238,11 +264,14 @@
   min-height: 33px;
   padding: 4px 7px;
   border: 1px solid transparent;
-  border-radius: 5px;
+  border-radius: 6px;
   background: var(--bg-secondary);
   color: var(--text);
   text-align: start;
   cursor: pointer;
+  transition-property: transform, border-color, background-color;
+  transition-duration: 150ms;
+  transition-timing-function: var(--z-ease-out);
 }
 
 .zupirus-quick-tools button:hover,
